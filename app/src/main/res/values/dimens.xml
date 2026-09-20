@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        The header. Close to the floor: asked for 24dp the bar does render at 24dp, so
-        actionBarSize has full control, but the title's descenders were clipped. The
-        title is 16sp rather than the platform's 20sp, which is what lets this be 28dp
-        instead of 32dp.
-    -->
-    <dimen name="action_bar_height">28dp</dimen>
-
-    <!--
         The right-hand column, which holds two scroll arrows, the microphone and Send.
 
         Everything in it is a single glyph, so the width is set by the widest one plus
@@ -16,7 +8,10 @@
     -->
     <dimen name="side_bar_width">44dp</dimen>
 
-    <!-- One height for every control in that column, so the stack reads as a set. -->
+    <!--
+        One height for every control: the sidebar's buttons, a submenu's header row, and
+        the message box.
+    -->
     <dimen name="control_height">34dp</dimen>
 
     <!--

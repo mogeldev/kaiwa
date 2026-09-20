@@ -42,6 +42,10 @@ class ChatListActivity : AppCompatActivity() {
         adapter.activeId = prefs.activeChatId
         adapter.submit(chats)
         binding.listChats.adapter = adapter
+
+        // The one way out that does not depend on a system Back key this handset may or may
+        // not have. Up from the first row reaches it, via the focus search below.
+        binding.buttonBack.setOnClickListener { finish() }
     }
 
     /**

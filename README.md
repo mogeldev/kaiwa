@@ -30,21 +30,24 @@ constraints rather than squeezed into them afterwards.
 └───────────────────────────────────────┴──────┘
 ```
 
-There is no action bar on this screen at all. The header moved into the sidebar and turned on
-its side: the app name runs down the sidebar, and under it sit the three actions that used to
-be action-bar items - **+** for a new chat, **💬** for the chat list, and **⋮** for the
-overflow holding Settings and the config import. The transcript therefore gets the full
-height of the screen, and the chrome is a band down the side rather than a band across the top.
+The header moved into the sidebar and turned on its side: the app name runs down the sidebar,
+and under it sit the three actions that used to be action-bar items - **+** for a new chat,
+**💬** for the chat list, and **⋮** for the overflow holding Settings and the config import.
+The transcript therefore gets the full height of the screen, and the chrome is a band down the
+side rather than a band across the top. Every control on that band is also drawn identically:
+one surface, one chip, and amber when focused, with Send the single exception because it is
+the primary action.
 
 That also fixes a real problem. Action-bar items cannot take focus on a screen the platform
 considers touch-capable, so `UP` from the message box did nothing at all on the emulator.
 Buttons in a sidebar have no such trouble, so these three behave identically everywhere.
 
-The three screens that keep an action bar have it set **much slimmer than the platform's
-56dp** - `Theme.Kaiwa` overrides `actionBarSize` with `@dimen/action_bar_height` (28dp) -
-because at 56dp it was a lot of empty chrome for one title. 28dp is the floor: asked for
-less, the bar shrinks quite happily, but a 20sp title's descenders get clipped, which is how
-the floor was found.
+There are no action bars anywhere: `Theme.Kaiwa` switches them off, and every screen that
+needs a header draws one - a Back button and a title, as ordinary views. That is not fashion.
+An action bar's items cannot take focus on a screen the platform considers touch-capable, and
+a Back button the keypad cannot reach is no way out of a submenu at all. The chat screen
+reached that conclusion first, which is why its actions live in the sidebar; the submenus
+followed it.
 
 The message box beneath the transcript is a filled rounded field rather than the platform's
 underline: one 14sp line with `@dimen/control_height` (34dp) holding it open, 12dp of side
@@ -206,8 +209,6 @@ user is never dropped onto a form that wants a 35-character key typed on a numer
 
 ```
 ┌────────────────────────────────────────┐
-│ Kaiwa                                  │  header = the action bar, same 28dp
-├────────────────────────────────────────┤
 │ Hello.                                 │
 │                                        │
 │ Kaiwa needs to know which AI service   │
@@ -386,6 +387,7 @@ with it in that form.
 | Switch | 💬 in the sidebar, then pick a row |
 | Create | + in the sidebar, which opens the new chat directly |
 | Delete | the Delete on the chat's own row |
+| Leave | the Back button in this screen's own header |
 | Name | automatic, from the first message sent |
 
 A chat takes its name from the first user message, trimmed to 38 characters, so a title
@@ -587,6 +589,12 @@ view dispatch and sees every key. Keep this in mind for anything keypad-related.
 can use, and is the quickest way to confirm networking. It is triggered by the green
 SEND key.
 
+Leaving is the Back button in the header, and there is nothing to lose by pressing it:
+`onPause` saves the fields, so Back, Save and the system Back all do the same thing. Up from
+a field reaches that Back button as well - unless the field is the multi-line system prompt
+and the caret still has somewhere to go, because a form that cannot be edited is worse than
+one that takes an extra press to leave.
+
 This screen is the manual route; anything it can set can also be set by
 [importing a file](#configuring-by-file), which is usually the kinder way on this keypad.
 
@@ -647,6 +655,6 @@ Kaiwa/
         │           activity_settings,item_message,item_chat}.xml
         ├── drawable/              # chips, the message box, row and bubble shapes
         ├── color/                 # glyph state lists, so amber focus flips the ink
-        ├── menu/overflow.xml      # the sidebar's ⋮; this screen has no action bar
+        ├── menu/overflow.xml      # the sidebar's ⋮
         └── values/{strings,colors,themes,dimens}.xml
 ```

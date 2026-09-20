@@ -7,9 +7,9 @@
 
     <!--
         Left column: the transcript with the message box beneath it. There is no action
-        bar above it any more - the app name and the three actions moved into the sidebar
-        - so this column gets the full height of the screen, and the box sits directly
-        under the transcript with space around it rather than a divider.
+        bar above it - the app name and the three actions moved into the sidebar - so this
+        column gets the full height of the screen, and the box sits directly under the
+        transcript with space around it rather than a divider.
     -->
     <LinearLayout
         android:layout_width="0dp"
@@ -78,60 +78,62 @@
     </LinearLayout>
 
     <!--
-        Right column, which is now the header as well: a green spine carrying the app name
-        and the three actions, with the transcript controls at its foot.
+        Right column, which is the header as well.
 
-        Turning the header on its side is what buys the transcript its full height, and it
-        buys something else besides - these actions are ordinary buttons, so the D-pad can
-        reach them on any hardware, which the platform's action-bar items refused to be.
+        One surface from top to bottom, and one control style throughout: the app name on
+        its side, the three actions, then the transcript controls at the foot. Mixing bare
+        glyphs at the top with boxed buttons at the bottom, over two different backgrounds,
+        made this read as three designs stacked; now it is a single toolbar, and Send is the
+        only control that differs - filled, because it is the primary action.
+
+        Every control being an ordinary Button is also what lets the D-pad reach them
+        anywhere, which the action-bar items they replaced never managed.
     -->
     <LinearLayout
         android:layout_width="@dimen/side_bar_width"
         android:layout_height="match_parent"
+        android:background="@color/surface"
         android:orientation="vertical">
 
-        <LinearLayout
+        <!--
+            "Kaiwa" on its side. The frame is the shape it ends up as; the text view is
+            that same shape the other way round, then rotated, which is why the width and
+            height are swapped between the two.
+        -->
+        <FrameLayout
+            android:layout_width="@dimen/side_bar_width"
+            android:layout_height="@dimen/side_title_height">
+
+            <TextView
+                android:layout_width="@dimen/side_title_height"
+                android:layout_height="@dimen/side_bar_width"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:rotation="90"
+                android:text="@string/app_name"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp" />
+        </FrameLayout>
+
+        <Button
+            android:id="@+id/buttonNewChat"
+            style="@style/Kaiwa.Control"
+            android:text="@string/action_new_chat" />
+
+        <Button
+            android:id="@+id/buttonChats"
+            style="@style/Kaiwa.Control"
+            android:text="@string/action_chats" />
+
+        <Button
+            android:id="@+id/buttonOverflow"
+            style="@style/Kaiwa.Control"
+            android:text="@string/action_more" />
+
+        <Space
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:background="@color/surface"
-            android:orientation="vertical">
-
-            <!--
-                "Kaiwa" on its side. The frame is the shape it ends up as; the text view
-                is that same shape the other way round, then rotated, which is why the
-                width and height are swapped between the two.
-            -->
-            <FrameLayout
-                android:layout_width="@dimen/side_bar_width"
-                android:layout_height="@dimen/side_title_height">
-
-                <TextView
-                    android:layout_width="@dimen/side_title_height"
-                    android:layout_height="@dimen/side_bar_width"
-                    android:layout_gravity="center"
-                    android:gravity="center"
-                    android:rotation="90"
-                    android:text="@string/app_name"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp" />
-            </FrameLayout>
-
-            <Button
-                android:id="@+id/buttonNewChat"
-                style="@style/Kaiwa.Control.OnPrimary"
-                android:text="@string/action_new_chat" />
-
-            <Button
-                android:id="@+id/buttonChats"
-                style="@style/Kaiwa.Control.OnPrimary"
-                android:text="@string/action_chats" />
-
-            <Button
-                android:id="@+id/buttonOverflow"
-                style="@style/Kaiwa.Control.OnPrimary"
-                android:text="@string/action_more" />
-        </LinearLayout>
+            android:layout_weight="1" />
 
         <Button
             android:id="@+id/buttonScrollUp"

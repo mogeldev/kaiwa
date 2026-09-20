@@ -26,6 +26,8 @@
     <string name="chat_list_title">Chats</string>
     <string name="action_new_chat">+</string>
     <string name="action_delete">Delete</string>
+    <!-- The way out of a submenu. A geometric arrow, like the scroll and send glyphs. -->
+    <string name="action_back">\u25C0 Back</string>
     <string name="delete_chat_title">Delete chat?</string>
     <string name="delete_chat_message">Delete \"%1$s\"?\nThis cannot be undone.</string>
     <string name="chat_deleted">Chat deleted.</string>

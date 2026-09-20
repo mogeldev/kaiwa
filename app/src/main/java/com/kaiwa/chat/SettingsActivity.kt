@@ -3,8 +3,10 @@ package com.kaiwa.chat
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.KeyEvent
 import android.view.View
+import android.widget.EditText
 import androidx.appcompat.app.AppCompatActivity
 import com.kaiwa.chat.databinding.ActivitySettingsBinding
 
@@ -33,6 +35,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.editModel.setText(prefs.model)
         binding.editSystemPrompt.setText(prefs.systemPrompt)
 
+        binding.buttonBack.setOnClickListener { finish() }
         binding.buttonTest.setOnClickListener { testConnection() }
         binding.buttonSave.setOnClickListener {
             persistFields()
@@ -47,16 +50,30 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * The TT9 IME eats D-pad presses while a text field is focused, so the green
-     * SEND key is the reliable way to reach "Test connection". Fields are saved to
-     * prefs first, and onPause() saves them on the way out too.
+     * The green SEND key tests the connection. Up is claimed too, but only when the field
+     * in focus has nowhere left to move its caret: an `EditText` holds the arrow keys for
+     * as long as it can, so without this the Back button would be unreachable from the form
+     * - and leaving a multi-line system prompt without its caret keys would be worse.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_CALL) {
-            testConnection()
-            return true
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            if (event.keyCode == KeyEvent.KEYCODE_CALL) {
+                testConnection()
+                return true
+            }
+            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && caretIsAtTheTop()) {
+                binding.buttonBack.requestFocus()
+                return true
+            }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** True when Up belongs to the screen rather than to the caret. */
+    private fun caretIsAtTheTop(): Boolean {
+        val field = currentFocus as? EditText ?: return false
+        val multiLine = field.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+        return !multiLine || field.selectionStart <= 0
     }
 
     private fun persistFields() {

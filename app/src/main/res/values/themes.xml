@@ -1,9 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        Dark throughout, and not DayNight: the transcript draws its own bubble colours and
-        the sidebar its own surface, so there is nothing here that would improve by
-        following the system between light and dark.
+        Dark throughout, and not DayNight: every screen draws its own colours, so there is
+        nothing here that would improve by following the system between light and dark.
+
+        There are no action bars anywhere. Each screen that needs a header draws one, for a
+        reason worth recording: an action bar's items - including its up arrow - cannot take
+        focus on a screen the platform considers touch-capable, and a Back button the keypad
+        cannot reach is not a Back button. Ordinary views in the content have no such
+        trouble, which is also why the chat screen's actions live in its sidebar.
     -->
     <style name="Theme.Kaiwa" parent="Theme.AppCompat">
         <item name="colorPrimary">@color/surface</item>
@@ -13,41 +18,10 @@
         <item name="android:windowBackground">@color/kaiwa_bg</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
-        <!-- The header is a flat bar, so the hairline shadow under it goes. -->
         <item name="android:windowContentOverlay">@null</item>
 
-        <!--
-            Slimmer than the stock 56dp. AppCompat's ActionBarView takes its height from
-            ?attr/actionBarSize, which sits in the theme chain below this one, so an
-            override here is what reaches it. The framework attribute is set alongside it
-            for anything that reads the platform value instead.
-        -->
-        <item name="actionBarSize">@dimen/action_bar_height</item>
-        <item name="android:actionBarSize">@dimen/action_bar_height</item>
-
-        <item name="actionBarStyle">@style/Kaiwa.ActionBar</item>
-        <item name="actionMenuTextColor">@android:color/white</item>
-        <item name="android:actionMenuTextColor">@android:color/white</item>
-    </style>
-
-    <!--
-        Same shape as the platform's dark action bar, but with the stock background
-        dropped for a flat colour: that background is a nine-patch carrying a shadow,
-        which is the dated part.
-    -->
-    <style name="Kaiwa.ActionBar" parent="Widget.AppCompat.ActionBar.Solid">
-        <item name="android:background">@color/surface</item>
-        <item name="background">@color/surface</item>
-        <item name="android:elevation">0dp</item>
-        <item name="titleTextStyle">@style/Kaiwa.ActionBar.Title</item>
-        <item name="android:titleTextStyle">@style/Kaiwa.ActionBar.Title</item>
-    </style>
-
-    <!-- Quieter than the platform's 20sp, which is what buys the 28dp bar. -->
-    <style name="Kaiwa.ActionBar.Title" parent="TextAppearance.AppCompat.Widget.ActionBar.Title">
-        <item name="android:textSize">16sp</item>
-        <item name="android:textColor">@android:color/white</item>
-        <item name="android:letterSpacing">0.01</item>
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
     </style>
 
     <!--
@@ -82,27 +56,6 @@
         <item name="android:textColor">@color/send_glyph</item>
     </style>
 
-    <!--
-        The three actions at the top of the sidebar. Same size and focus behaviour as the
-        controls below them, but bare: they sit on the green spine rather than on the
-        page, so a chip behind them would read as a second header.
-    -->
-    <style name="Kaiwa.Control.OnPrimary" parent="Kaiwa.Control">
-        <item name="android:background">@drawable/bg_control_primary</item>
-        <item name="android:textColor">@color/control_glyph_primary</item>
-    </style>
-
-    <!--
-        The chat screen has no action bar. Its title and its three actions live in the
-        sidebar instead, which hands the transcript the 28dp the bar used to occupy and
-        turns the actions into ordinary buttons the D-pad can reach on any hardware. The
-        other screens keep their bar, because all they carry is a title.
-    -->
-    <style name="Theme.Kaiwa.NoActionBar" parent="Theme.Kaiwa">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
-    </style>
-
     <!-- A full-width form button, for the screens that are not the chat. -->
     <style name="Kaiwa.Button" parent="Widget.AppCompat.Button">
         <item name="android:layout_width">match_parent</item>
@@ -127,6 +80,19 @@
     <style name="Kaiwa.Button.Primary" parent="Kaiwa.Button">
         <item name="android:background">@drawable/bg_send</item>
         <item name="android:textColor">@color/send_glyph</item>
+    </style>
+
+    <!--
+        The way out of a submenu. Smaller than a form button because it shares its row with
+        a title, and that row is deliberately no taller than the controls elsewhere.
+    -->
+    <style name="Kaiwa.Button.Back" parent="Kaiwa.Button">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">@dimen/control_height</item>
+        <item name="android:layout_marginTop">0dp</item>
+        <item name="android:paddingLeft">12dp</item>
+        <item name="android:paddingRight">14dp</item>
+        <item name="android:textSize">13sp</item>
     </style>
 
     <!--
