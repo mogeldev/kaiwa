@@ -57,11 +57,14 @@
             android:layout_height="wrap_content"
             android:layout_marginLeft="6dp"
             android:layout_marginRight="2dp"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:hint="@string/hint_input"
             android:imeOptions="actionSend"
             android:inputType="textShortMessage"
             android:maxLength="4000"
+            android:minHeight="0dp"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"
             android:textSize="14sp">
 
             <requestFocus />
@@ -69,11 +72,15 @@
     </LinearLayout>
 
     <!--
-        Right column: every control, grouped at the bottom of the screen where the
-        thumb and the D-pad both reach it, with the free space left above. Each button
-        sets minWidth/minHeight to 0, because the platform default is 88dp and would
-        force this column far wider than the screen can spare. textAllCaps is off so
-        "Send" fits on one line.
+        Right column: every control, grouped at the bottom where the D-pad reaches it,
+        with the free space left above.
+
+        minWidth is 0 because the platform default of 88dp would force this column far
+        wider than the screen can spare. The minHeights are floors rather than sizes: a
+        button ends up about 38dp tall because of its own background padding, which is
+        already close to what these ask for, so they mostly stop it growing. Send has no
+        margin, so it fills the column and lines its bottom up with the message box
+        beside it.
     -->
     <LinearLayout
         android:layout_width="@dimen/side_bar_width"
@@ -90,7 +97,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minWidth="0dp"
-            android:minHeight="40dp"
+            android:minHeight="34dp"
             android:paddingLeft="2dp"
             android:paddingRight="2dp"
             android:text="@string/scroll_up"
@@ -102,7 +109,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minWidth="0dp"
-            android:minHeight="40dp"
+            android:minHeight="34dp"
             android:paddingLeft="2dp"
             android:paddingRight="2dp"
             android:text="@string/scroll_down"
@@ -114,7 +121,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:minWidth="0dp"
-            android:minHeight="40dp"
+            android:minHeight="34dp"
             android:paddingLeft="2dp"
             android:paddingRight="2dp"
             android:text="@string/mic"
@@ -125,9 +132,8 @@
             android:id="@+id/buttonSend"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="2dp"
             android:minWidth="0dp"
-            android:minHeight="44dp"
+            android:minHeight="30dp"
             android:paddingLeft="2dp"
             android:paddingRight="2dp"
             android:text="@string/action_send"

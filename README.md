@@ -31,11 +31,17 @@ constraints rather than squeezed into them afterwards.
 └───────────────────────────────────────┴──────┘
 ```
 
-The header is the action bar rather than a custom row: it already occupies that position,
-so a second bar would cost a whole 40dp of an 854px screen for nothing. It is also set
-**slimmer than the platform's 56dp** - `Theme.Kaiwa` overrides `actionBarSize` with
-`@dimen/action_bar_height` (40dp), because at 56dp it was a lot of empty green for one
-word, and the dp it gives back is a line of transcript that fits without scrolling.
+The header is the action bar rather than a custom row: it already occupies that position, so
+a second bar would cost a whole header's worth of an 854px screen for nothing. It is also set
+**much slimmer than the platform's 56dp** - `Theme.Kaiwa` overrides `actionBarSize` with
+`@dimen/action_bar_height` (32dp) - because at 56dp it was a lot of empty green for one word,
+and every dp given back is a line of transcript. 32dp is the floor: asked for less, the bar
+shrinks quite happily but the 20sp title's descenders get clipped, which is how the floor was
+found.
+
+The message box beneath the transcript is held down the same way: one 14sp line with 3dp of
+padding either side, under a 1dp divider, about 30dp all told - where the `EditText`'s own
+padding had been making it 45dp.
 
 It shows the **app name** plus two symbols - **+** starts a new chat, **💬** opens the chat
 list - with everything else in the overflow. That is what keeps it readable at 320dp. The
@@ -43,8 +49,8 @@ open chat's name is deliberately *not* in the header; it appears in the chat lis
 
 Labels are symbols because words do not fit. The right-hand column is deliberately narrow -
 `@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send"
-wrapped onto two lines at the width it used to be. Every button in that column also sets
-`minWidth`/`minHeight` to 0, because the platform default is 88dp.
+wrapped onto two lines at the width it used to be. Every button in that column also zeroes
+`minWidth`, because the platform default is 88dp and would drag the column out to it.
 
 The **microphone** records a voice note, has it transcribed, and sends the words to the chat
 API as if they had been typed. It is one button with two jobs - it starts a recording and it
@@ -167,7 +173,7 @@ user is never dropped onto a form that wants a 35-character key typed on a numer
 
 ```
 ┌────────────────────────────────────────┐
-│ Kaiwa                                  │  header = the action bar, same 40dp
+│ Kaiwa                                  │  header = the action bar, same 32dp
 ├────────────────────────────────────────┤
 │ Hello.                                 │
 │                                        │
