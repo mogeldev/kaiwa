@@ -1,0 +1,457 @@
+# Kaiwa
+
+A minimal AI chat app for the **KYOCERA NP902KC** keitai (Android 8.1 / API 27).
+Talks to any **OpenAI-compatible** API; defaults to **DeepSeek**.
+
+## Target device
+
+Discovered over `adb` - this is not a normal phone, so don't assume modern defaults.
+
+| Property | Value |
+| --- | --- |
+| Model | KYOCERA NP902KC (`902KC`) |
+| Android | 8.1 Oreo, **API 27** |
+| CPU | Quad Cortex-A7 (Qualcomm msm8909 / Snapdragon 210) |
+| ABI | **armeabi-v7a only** (32-bit) |
+| RAM | **917 MB total** |
+| Screen | 480x854 @ 240dpi = **320dp x 569dp** |
+| Touchscreen | **None** - `android.hardware.touchscreen` is absent |
+| Pointer | `keyptr`: absolute pointer + `BTN_TOUCH` (`INPUT_PROP_POINTER`) |
+| Keypad | 0-9, `*`, D-pad (up/down/left/right), ENTER, SEND, CLEAR, F1-F7 |
+| Launcher | `jp.kyocera.afphome` |
+| Free /data | ~2.8 GB |
+
+Because there is no touchscreen, the manifest declares:
+
+```xml
+<uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+```
+
+Without that the APK can be refused installation on touch-less hardware.
+
+## What it is
+
+- Any number of chats, switchable from a list (see "Chats" below).
+- A first-run welcome screen that offers the config import, rather than opening onto
+  Settings (see "First run" below).
+- **Green SEND key** sends the message (see the keypad quirks below - this matters).
+- Settings screen for API key, base URL, model and system prompt.
+- All of it importable from a JSON file, so the keypad is never in the way
+  (see "Configuring by file"), including endpoints that are not DeepSeek.
+- Everything persisted as small JSON files in the app's private storage.
+- No networking or JSON libraries: `HttpURLConnection` + `org.json` are already on
+  the device, so the APK stays small and memory use stays low on a 1 GB phone.
+
+## The screen
+
+```
+┌──────────────────────────────────────────────┐
+│ Kaiwa                                  +  💬 │  header = the action bar, slimmed to 40dp
+├────────────────────────────────────┬─────────┤
+│  You                               │    ▲    │
+│  alice msg                         ├─────────┤
+│                                    │    ▼    │
+│  Kaiwa                             ├─────────┤
+│  reply a                           │         │
+│                                    │         │
+│                                    ├─────────┤
+│                                    │    🎤   │
+├────────────────────────────────────┼─────────┤
+│ [ Type a message…                ] │    ▶    │
+└────────────────────────────────────┴─────────┘
+```
+
+The header is the action bar rather than a custom row: it already occupies that position,
+so a second bar would cost a whole 40dp of an 854px screen for nothing. It is also set
+**slimmer than the platform's 56dp** - `Theme.Kaiwa` overrides `actionBarSize` with
+`@dimen/action_bar_height` (40dp), because at 56dp it was a lot of empty green for one
+word, and the dp it gives back is a line of transcript that fits without scrolling.
+
+It shows the **app name** plus two symbols - **+** starts a new chat, **💬** opens the chat
+list - with everything else in the overflow. That is what keeps it readable at 320dp. The
+open chat's name is deliberately *not* in the header; it appears in the chat list instead.
+
+Labels are symbols because words do not fit. The right-hand column is 62dp wide, and
+"Send" wrapped onto two lines there. Every button in that column also sets
+`minWidth`/`minHeight` to 0, because the platform default is 88dp.
+
+**The microphone is a placeholder** - voice input is not implemented, and pressing it says
+so.
+
+## First run
+
+A new install opens on neither the chat screen nor Settings. `MainActivity.onCreate` checks
+`Prefs.isConfigured` and, while that is false, starts `WelcomeActivity` and finishes, so the
+user is never dropped onto a form that wants a 35-character key typed on a numeric keypad:
+
+```
+┌────────────────────────────────────────┐
+│ Kaiwa                                  │  header = the action bar, same 40dp
+├────────────────────────────────────────┤
+│ Hello.                                 │
+│                                        │
+│ Kaiwa needs to know which AI service   │
+│ to talk to. Import your config file    │
+│ to set that up: the file carries the   │
+│ API key, the server and the model, so  │
+│ nothing has to be typed on the keypad. │
+│                                        │
+│ ┌────────────────────────────────────┐ │
+│ │        Import config file…         │ │  ← the point of the screen
+│ └────────────────────────────────────┘ │
+│ ┌────────────────────────────────────┐ │
+│ │        Re-import last file         │ │  only once something has been imported
+│ └────────────────────────────────────┘ │
+│ ┌────────────────────────────────────┐ │
+│ │      Enter settings manually       │ │  for a key typed by hand
+│ └────────────────────────────────────┘ │
+└────────────────────────────────────────┘
+```
+
+Importing here goes through exactly the same picker and the same `ConfigImporter` as
+**MENU -> Import config** on the chat screen, and shows the same report.
+
+The screen leaves as soon as `isConfigured` becomes true - after a successful import whose
+report is dismissed, or on returning from Settings with a key typed in. It is not a
+launcher activity and is not exported; `MainActivity` remains the entry point.
+
+An import can succeed and still leave no key (a file that only names a model, or one that
+unsets the key with `null`). Rather than reopening the same screen with no explanation, that
+case says so in the status line under the buttons.
+
+## Chats
+
+| Action | Where |
+| --- | --- |
+| Switch, create, delete | the 💬 symbol in the header |
+| Name | automatic, from the first message sent |
+
+A chat takes its name from the first user message, trimmed to 38 characters, so a title
+never has to be typed on a numeric keypad. It stays "New chat" until it has one.
+
+Storage is an index plus one file per chat, not a single document:
+
+```
+filesDir/chats/
+  index.json     [ {"id":"…","title":"…","updated":…}, … ]
+  <id>.json      [ {"role":"user","content":"…"}, … ]
+```
+
+One file per chat means sending a message rewrites only that conversation, which keeps
+every save small and bounded on a Snapdragon 210, and a chat that gets corrupted cannot
+take the others down with it. Deleting a chat removes its file; deleting the last one
+creates a fresh empty chat, so there is always somewhere to type.
+
+Upgrading from the single-conversation version folds the old `conversation.json` into the
+first chat and renames it to `conversation.json.migrated` rather than deleting it.
+
+## Two device quirks that will bite you
+
+### 1. Kyocera per-app mobile data restriction (`jp.kyocera.restrictdata`)
+
+This device **blocks network access per app** until you approve it. On every install
+(or reinstall) `NfpAppInstallReceiver` shows a dialog:
+
+> **Alert**
+> Data communication of this app is restricted.
+> Do you want to remove the restriction?
+> Yes / **No**
+
+If it is dismissed or answered **No**, the app's traffic is refused - instantly and
+completely. Symptoms look exactly like a broken app or dead network:
+
+- TCP connections fail immediately ("Connection refused")
+- DNS fails (`UnknownHostException`)
+- The system still reports the network as `VALIDATED`, because that flag is stale
+
+Answer **Yes**. The restriction is keyed to the package, so it survives a `pm clear`,
+but every fresh install asks again.
+
+Note this is *not* the same thing as `jp.co.bbss.android.security.sagiwall_softbank_nfp`
+(SoftBank's Sagi Wall), which is also present on the device.
+
+### 2. The virtual cursor steals the D-pad, and EditText steals it back
+
+An enabled **virtual cursor** makes the D-pad drive an on-screen pointer instead of
+moving focus, which looks exactly like a frozen UI. Disabling it restored ordinary D-pad
+navigation. An earlier version of this README blamed the TT9 IME for eating arrow keys;
+that was wrong, and TT9 is not the cause.
+
+The remaining problem is real, and it is not device-specific: a focused `EditText`
+consumes the arrow keys for caret movement, so `UP`/`DOWN` never reach focus search. On a
+screen whose controls sit to the right of the input, that leaves every button unreachable
+the moment you start typing. `MainActivity.dispatchKeyEvent` therefore moves focus itself:
+
+| When focus is | Key | Result |
+| --- | --- | --- |
+| the input | `UP` | the header (Chats) |
+| the input | `DOWN` | Send |
+
+`LEFT`/`RIGHT` are deliberately left alone, so they still move the caret while editing.
+
+The transcript is **never a focus target**. It is read rather than navigated, so the keypad
+cannot land on it and it never draws a highlight; scrolling belongs to the ▲/▼ buttons
+alone. That also means the header is a single press up from the input.
+
+## Why keypad handling uses dispatchKeyEvent, not onKeyDown
+
+Both activities handle keys in `dispatchKeyEvent`. This was a real bug found by testing
+on the device: `onKeyDown` never fired for the keys that matter.
+
+- `Button` **consumes** `ENTER`/`DPAD_CENTER` to perform its click.
+- The view hierarchy **consumes** D-pad presses while moving focus.
+
+Those events therefore never reach `Activity.onKeyDown`. `dispatchKeyEvent` runs before
+view dispatch and sees every key. Keep this in mind for anything keypad-related.
+
+## Settings
+
+| Field | Default |
+| --- | --- |
+| Base URL | `https://api.deepseek.com` |
+| Model | `deepseek-chat` |
+| System prompt | short-reply prompt tuned for a 320dp screen |
+
+`Test connection` calls `GET /models` - it validates the key, lists the models the key
+can use, and is the quickest way to confirm networking. It is triggered by the green
+SEND key.
+
+## Configuring by file
+
+Every setting can be set from a JSON file instead of the keypad. The file is read only
+when you choose **MENU -> Import config**; nothing happens automatically.
+
+### How to import
+
+1. Edit `config.json` on the PC.
+2. Copy it anywhere onto the phone - `Download` is the obvious place:
+
+   ```powershell
+   adb push config.json /sdcard/Download/config.json
+   ```
+
+3. In Kaiwa choose **MENU -> Import config...**, then pick the file in the system picker.
+   On a brand-new install that import is instead the first button on the welcome screen,
+   which is the same picker and the same import.
+
+The file is read only when you ask; nothing is imported on startup.
+
+**MENU -> Re-import last file** re-reads the same document without going through the
+picker again, which is the point when the picker has to be driven with four arrow keys.
+It appears only once something has been imported. Overwriting the file on the PC and
+pushing it again is enough - the remembered location resolves to the new contents.
+
+The picker is the stock one (`com.android.documentsui`); it is D-pad focusable on this
+handset, and `Download` is four presses down from the top level.
+
+### Rules
+
+- **Partial files are fine.** Only the fields present are applied; everything else keeps
+  its current value. `{"model": "deepseek-reasoner"}` is a valid config.
+- **`null` unsets a field**, e.g. `"temperature": null`.
+- **Nothing is written until the whole file validates.** A bad file changes nothing.
+- **Unknown fields are ignored**, so a config may name settings a later build adds.
+- `version` must be `1`; it may be omitted.
+
+### Fields
+
+| Field | Default | Notes |
+| --- | --- | --- |
+| `version` | `1` | Rejected if it names a newer version |
+| `baseUrl` | `https://api.deepseek.com` | Must start with `http://` or `https://` |
+| `model` | `deepseek-chat` | Cannot be blank |
+| `apiKey` | `""` | Blank is tolerated only for cleartext endpoints |
+| `systemPrompt` | built-in short-reply prompt | |
+| `auth.header` | `Authorization` | Azure wants `api-key` |
+| `auth.scheme` | `Bearer` | `""` sends a bare key, as Azure wants |
+| `headers` | `{}` | Extra request headers, e.g. OpenRouter's `HTTP-Referer` |
+| `query` | `{}` | Extra URL parameters, e.g. Azure's `api-version` |
+| `body` | `{}` | Extra request fields; merged last, so it wins |
+| `chatPath` | `/chat/completions` | |
+| `modelsPath` | `/models` | Used by Test connection |
+| `temperature` | unset | 0-2; left out of the request entirely when unset |
+| `maxTokens` | unset | Sent as `max_tokens` |
+| `timeoutSeconds` | `90` | 5-600; raise it for a slow local model |
+| `allowCleartext` | `false` | Required for any `http://` endpoint |
+
+### Examples
+
+`config.example.json` is the DeepSeek default; `config.local.example.json` is a local
+Ollama. Three more, showing what the extra fields are for.
+
+**OpenAI**
+
+```json
+{ "version": 1, "baseUrl": "https://api.openai.com/v1", "model": "gpt-4.1-mini", "apiKey": "sk-..." }
+```
+
+**Azure OpenAI** - the key travels in its own header with no scheme, and the API version
+rides in the query string:
+
+```json
+{
+  "version": 1,
+  "baseUrl": "https://myres.openai.azure.com/openai/deployments/gpt-4o",
+  "model": "gpt-4o",
+  "apiKey": "...",
+  "auth": { "header": "api-key", "scheme": "" },
+  "query": { "api-version": "2024-10-21" }
+}
+```
+
+**OpenRouter** - wants attribution headers:
+
+```json
+{
+  "version": 1,
+  "baseUrl": "https://openrouter.ai/api/v1",
+  "model": "anthropic/claude-sonnet-4",
+  "apiKey": "sk-or-...",
+  "headers": { "HTTP-Referer": "https://example.com", "X-Title": "Kaiwa" }
+}
+```
+
+### Why allowCleartext exists
+
+Endpoint policy is decided when a config is imported, but Android's
+network-security-config is compiled into the APK and cannot change while the app runs.
+The manifest therefore permits cleartext app-wide and `ApiClient` is the real gate: it
+refuses any `http://` URL unless the config opted in. An `http://` baseUrl without
+`"allowCleartext": true` is rejected at import time rather than failing later.
+
+### No storage permission, and no hidden folder
+
+Import goes through the Storage Access Framework, so Android grants read access to the
+single document that was picked. Kaiwa declares no storage permission at all, and the
+config can live in `Download`, in `Documents`, or on an SD card.
+
+Two consequences are deliberate:
+
+- The picker accepts **every** MIME type rather than only `application/json`. A config
+  named `.txt`, or saved with no extension, stays selectable - a greyed-out file cannot be
+  clicked with a keypad, so filtering for exact types would be a dead end.
+- Anything over 256 KB is refused before parsing. A config is a few hundred bytes, so a
+  file that size is the wrong one.
+
+Importing never touches the conversation. Imported settings and the Settings screen write
+to the same preferences, so whichever was changed last wins.
+
+If the config carries an API key, that key now sits wherever you chose to put the file.
+Pick a location you are happy with, and remove the file from the phone once you are done
+with it in that form.
+
+## Build and install
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+cd "C:\Users\admin\Documents\Default Project\Kaiwa"
+
+.\gradlew.bat :app:assembleDebug
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb shell am start -n com.kaiwa.chat.debug/com.kaiwa.chat.MainActivity
+```
+
+Watch for the Kyocera data dialog on install and answer **Yes**. On a fresh install the app
+lands on the welcome screen, not on Settings.
+
+Once the emulator below is attached as well, plain `adb` fails with "more than one device",
+so the target has to be named with `-s`.
+
+### Development against the emulator
+
+The APK contains **no native libraries** - it is pure Java/Kotlin - so an x86_64 emulator
+runs it natively, with no ARM translation and no rebuild. The AVD is set up to match the
+handset exactly:
+
+| Setting | Value |
+| --- | --- |
+| Image | `system-images;android-27;default;x86_64` (Android 8.1, the device's own API level) |
+| Screen | `480x854` at `240dpi` - the same 320dp x 569dp |
+| Name | `kaiwa` |
+| Acceleration | WHPX on this Ryzen 7 |
+
+Two `config.ini` entries were needed beyond the stock Nexus One profile:
+
+- `hw.keyboard=yes` - the profile ships with `no`, and without it the host keyboard never
+  reaches the guest. With it, the emulator's own `qwerty.kl` already maps the arrow
+  scancodes to the D-pad (`103/105/106/108`), `232` to `DPAD_CENTER` and `231` to `CALL`,
+  which is the green SEND key.
+- `show_ime_with_hard_keyboard=0` - otherwise the emulator shows an on-screen IME covering
+  half the screen, which the real device never does.
+
+So the arrow keys drive the D-pad, `ENTER` is the centre key (and sends from the message
+box), and `Esc` is Back:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd kaiwa -gpu auto
+```
+
+`dev.ps1` is the loop - build, install, launch - and because both machines can be attached
+at once it always names its target:
+
+```powershell
+.\dev.ps1                        # emulator-5554
+.\dev.ps1 -Serial <serial>   # the NP902KC
+```
+
+The emulator cannot reproduce the Kyocera data restriction, TT9, or the absence of a
+touchscreen, so those still have to be checked on the handset.
+
+## Entering the API key without typing it
+
+A DeepSeek key is long and mixed-case, which is miserable on a numeric keypad. The
+simplest route is the config import above. The alternative writes straight into the
+app's private storage, which keeps the key out of the shared `/sdcard` area (debug
+builds are debuggable, so `run-as` works):
+
+```powershell
+adb shell am force-stop com.kaiwa.chat.debug
+$key = (Get-Content .\key.txt -Raw).Trim()
+$xml = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" + "`n" +
+       "<map>" + "`n" + "    <string name=`"api_key`">$key</string>" + "`n" + "</map>" + "`n"
+$xml | adb shell "run-as com.kaiwa.chat.debug sh -c 'mkdir -p shared_prefs; cat > shared_prefs/kaiwa.xml'"
+adb shell am start -n com.kaiwa.chat.debug/com.kaiwa.chat.MainActivity
+```
+
+Force-stop first, or the running app overwrites the file with its in-memory copy.
+
+## Toolchain
+
+| Tool | Version | Why |
+| --- | --- | --- |
+| Gradle | 9.7.1 | Gradle 8.x cannot parse the bundled JDK 25 |
+| AGP | 9.4.0 | Matches Android Studio 2026.1.4.7 |
+| Kotlin | via AGP | AGP 9 built-in Kotlin; do **not** apply `org.jetbrains.kotlin.android` |
+| compileSdk | 37 | Current AndroidX requires 37+ |
+| minSdk | 27 | The device's API level |
+| build-tools | 37.0.0 | |
+
+## Layout
+
+```
+Kaiwa/
+├── build.gradle.kts               # AGP 9.4.0 only
+├── gradle/wrapper/                # Gradle 9.7.1
+├── dev.ps1                        # build + install + launch, on emulator or phone
+├── config.example.json            # DeepSeek default
+├── config.local.example.json      # local Ollama
+└── app/src/main/
+    ├── AndroidManifest.xml        # INTERNET; touchscreen required=false
+    ├── java/com/kaiwa/chat/
+    │   ├── MainActivity.kt        # chat screen; green SEND + focus handling
+    │   ├── WelcomeActivity.kt     # first run only; import a config, or open Settings
+    │   ├── ChatListActivity.kt    # switch, create, delete chats
+    │   ├── SettingsActivity.kt    # API config; green SEND = Test connection
+    │   ├── ConfigImporter.kt      # validates and applies the imported config
+    │   ├── ApiClient.kt           # HttpURLConnection + org.json
+    │   ├── ChatStore.kt           # chats/index.json plus one file per chat
+    │   ├── ChatAdapter.kt         # BaseAdapter over the transcript
+    │   ├── ChatListAdapter.kt     # BaseAdapter over the chat list
+    │   ├── Message.kt
+    │   └── Prefs.kt
+    └── res/
+        ├── layout/{activity_main,activity_welcome,activity_chat_list,
+        │           activity_settings,item_message,item_chat}.xml
+        ├── menu/main.xml
+        └── values/{strings,colors,themes,dimens}.xml
+```

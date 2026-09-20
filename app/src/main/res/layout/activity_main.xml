@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/kaiwa_bg"
+    android:orientation="horizontal">
+
+    <!--
+        Left column: the transcript with the input box beneath it.
+    -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <!--
+                Never a focus target: the transcript is read, not navigated, so the keypad
+                cannot land on it and it never draws a selection highlight. Scrolling is
+                done with the buttons on the right, and the list jumps back to the newest
+                message whenever one arrives.
+            -->
+            <ListView
+                android:id="@+id/listMessages"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@null"
+                android:dividerHeight="0dp"
+                android:focusable="false"
+                android:focusableInTouchMode="false"
+                android:listSelector="@android:color/transparent" />
+
+            <TextView
+                android:id="@+id/textEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:padding="12dp"
+                android:text="@string/empty_state"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </FrameLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="@color/divider" />
+
+        <EditText
+            android:id="@+id/editInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginLeft="6dp"
+            android:layout_marginRight="2dp"
+            android:layout_marginTop="4dp"
+            android:hint="@string/hint_input"
+            android:imeOptions="actionSend"
+            android:inputType="textShortMessage"
+            android:maxLength="4000"
+            android:textSize="14sp">
+
+            <requestFocus />
+        </EditText>
+    </LinearLayout>
+
+    <!--
+        Right column: controls for the transcript. Every button sets minWidth/minHeight to
+        0, because the platform default is 88dp and would force this column far wider than
+        the screen can spare. textAllCaps is off so "Send" fits on one line in 62dp.
+    -->
+    <LinearLayout
+        android:layout_width="62dp"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <Button
+            android:id="@+id/buttonScrollUp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:minHeight="40dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:text="@string/scroll_up"
+            android:textAllCaps="false"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/buttonScrollDown"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:minHeight="40dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:text="@string/scroll_down"
+            android:textAllCaps="false"
+            android:textSize="13sp" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <Button
+            android:id="@+id/buttonMic"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minWidth="0dp"
+            android:minHeight="40dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:text="@string/mic"
+            android:textAllCaps="false"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/buttonSend"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_margin="2dp"
+            android:minWidth="0dp"
+            android:minHeight="44dp"
+            android:paddingLeft="2dp"
+            android:paddingRight="2dp"
+            android:text="@string/action_send"
+            android:textAllCaps="false"
+            android:textSize="12sp" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kaiwa</string>
+
+    <string name="speaker_you">You</string>
+    <string name="speaker_kaiwa">Kaiwa</string>
+    <string name="speaker_error">Error</string>
+    <string name="thinking">Thinking\u2026</string>
+
+    <string name="hint_input">Type a message\u2026</string>
+    <string name="action_send">\u25B6</string>
+    <string name="sending">\u2026</string>
+    <string name="empty_state">No messages yet.\nType below, then press the green Send key.</string>
+    <string name="settings_hint">Press the green Send key to test the connection. Changes are saved when you leave this screen.</string>
+    <string name="need_api_key">Set your API key first.</string>
+
+    <string name="settings_title">Settings</string>
+    <!--
+        Header and button labels are symbols, not words: this screen is 320dp wide and
+        the right-hand column is only 62dp, so "Send" wrapped onto two lines.
+        Geometric shapes came out fine on the device already (the scroll arrows).
+    -->
+    <string name="action_chats">\uD83D\uDCAC</string>
+    <string name="action_settings">Setup</string>
+    <string name="chat_list_title">Chats</string>
+    <string name="action_new_chat">+</string>
+    <string name="action_delete">Delete</string>
+    <string name="delete_chat_title">Delete chat?</string>
+    <string name="delete_chat_message">Delete \"%1$s\"?\nThis cannot be undone.</string>
+    <string name="chat_deleted">Chat deleted.</string>
+    <string name="scroll_up">\u25B2</string>
+    <string name="scroll_down">\u25BC</string>
+    <string name="mic">\uD83C\uDFA4</string>
+    <string name="mic_unavailable">Voice input is not implemented yet.</string>
+    <string name="import_config">Import config\u2026</string>
+    <string name="reimport_config">Re-import last file</string>
+    <string name="import_cancelled">Import cancelled.</string>
+    <string name="clear_conversation">Clear conversation</string>
+    <string name="cleared">Conversation cleared.</string>
+    <string name="action_save">Save</string>
+    <string name="action_test">Test connection</string>
+    <string name="testing">Testing\u2026</string>
+    <string name="test_failed">Failed:\n%1$s</string>
+
+    <!--
+        First run. The app deliberately does not open onto Settings: on this handset the
+        point of the config import is that no key has to be typed.
+    -->
+    <string name="welcome_hello_title">Hello.</string>
+    <string name="welcome_hello">Kaiwa needs to know which AI service to talk to. Import your config file to set that up: the file carries the API key, the server and the model, so nothing has to be typed on the keypad.</string>
+    <string name="welcome_import">Import config file\u2026</string>
+    <string name="welcome_settings">Enter settings manually</string>
+    <string name="welcome_still_unconfigured">Still no API key, so Kaiwa cannot send anything yet. Import a config file that has one, or enter it in Settings.</string>
+
+    <string name="label_api_key">API key</string>
+    <string name="hint_api_key">sk-\u2026</string>
+    <string name="label_base_url">Base URL</string>
+    <string name="hint_base_url">https://api.deepseek.com</string>
+    <string name="label_model">Model</string>
+    <string name="hint_model">deepseek-chat</string>
+    <string name="label_system_prompt">System prompt</string>
+</resources>

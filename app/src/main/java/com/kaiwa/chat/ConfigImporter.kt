@@ -1,0 +1,343 @@
+package com.kaiwa.chat
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+
+/**
+ * Imports settings from a JSON file chosen in the system file picker.
+ *
+ * Going through the Storage Access Framework means the file can live anywhere the user
+ * can reach - Download, Documents, an SD card - and no storage permission is needed,
+ * because the picker hands back a read grant for the one document that was chosen.
+ *
+ * Three properties are deliberate:
+ *
+ *  - **Partial files are fine.** Only the fields present are applied; everything else
+ *    keeps its current value. A config containing just `{"model": "..."}` is valid.
+ *  - **An explicit null unsets a field**, so `"temperature": null` clears a value set
+ *    by an earlier import.
+ *  - **Validation happens before the first write.** A file that is malformed or has an
+ *    out-of-range value changes nothing at all, rather than leaving a half-applied
+ *    configuration behind.
+ */
+object ConfigImporter {
+
+    private const val SUPPORTED_VERSION = 1
+
+    /** A config is a few hundred bytes; anything this size is the wrong file. */
+    private const val MAX_BYTES = 256 * 1024
+
+    data class Report(val ok: Boolean, val title: String, val message: String)
+
+    /** A config problem worth showing the user verbatim. */
+    private class Invalid(message: String) : Exception(message)
+
+    fun importFromUri(context: Context, uri: Uri, prefs: Prefs): Report {
+        val name = displayName(context, uri)
+
+        // A missing stream and an oversized file are different failures, and the elvis
+        // below used to swallow the second one: readBounded() returns null for a file over
+        // the limit, which the compiler then knew could never reach the check underneath.
+        val raw = try {
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: return Report(false, "Config unreadable", "No data came back for $name.")
+            stream.use { readBounded(it) }
+        } catch (e: Exception) {
+            return Report(false, "Config unreadable", "Could not read $name:\n${e.message}")
+        }
+
+        if (raw == null) {
+            return Report(
+                ok = false,
+                title = "Config unreadable",
+                message = "$name is larger than ${MAX_BYTES / 1024} KB, which is far too big " +
+                    "for a config file."
+            )
+        }
+
+        return apply(raw, name, prefs)
+    }
+
+    /** The name shown in the picker, so the report can name the file that was read. */
+    fun displayName(context: Context, uri: Uri): String {
+        try {
+            context.contentResolver
+                .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                ?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val name = cursor.getString(0)
+                        if (!name.isNullOrBlank()) return name
+                    }
+                }
+        } catch (e: Exception) {
+            // Fall through to the URI itself.
+        }
+        return uri.lastPathSegment ?: "the selected file"
+    }
+
+    /**
+     * Keeps a lasting read grant on the document that was just chosen, and remembers where
+     * it was, so "Re-import last file" can skip the picker - which matters when the picker
+     * has to be driven with four arrow keys.
+     *
+     * A provider that offers no persistable grant is not an error: the import has already
+     * read the stream by this point, and only the shortcut is lost.
+     */
+    fun rememberDocument(context: Context, uri: Uri, prefs: Prefs) {
+        try {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (e: Exception) {
+            // Fall through: the import worked, the shortcut did not.
+        }
+        prefs.lastConfigUri = uri.toString()
+    }
+
+    /** Reads at most [MAX_BYTES], returning null when the file is bigger than that. */
+    private fun readBounded(stream: InputStream): String? {
+        val out = ByteArrayOutputStream()
+        val chunk = ByteArray(8 * 1024)
+        while (true) {
+            val read = stream.read(chunk)
+            if (read < 0) break
+            if (out.size() + read > MAX_BYTES) return null
+            out.write(chunk, 0, read)
+        }
+        return out.toByteArray().toString(Charsets.UTF_8)
+    }
+
+    private fun apply(raw: String, source: String, prefs: Prefs): Report {
+        val root = try {
+            JSONObject(raw)
+        } catch (e: Exception) {
+            return Report(
+                ok = false,
+                title = "Config rejected",
+                message = "$source is not valid JSON:\n${e.message}\n\nNothing was changed."
+            )
+        }
+
+        return try {
+            val plan = buildPlan(root, prefs)
+            if (plan.applied.isEmpty()) {
+                Report(
+                    ok = false,
+                    title = "Nothing to import",
+                    message = "No recognised settings in $source.\n\nNothing was changed."
+                )
+            } else {
+                plan.applyTo(prefs)
+                Report(ok = true, title = "Config imported", message = plan.summary(source))
+            }
+        } catch (e: Invalid) {
+            Report(
+                ok = false,
+                title = "Config rejected",
+                message = "$source:\n${e.message}\n\nNothing was changed."
+            )
+        }
+    }
+
+    /**
+     * A field that is present but explicitly null means "unset this".
+     *
+     * Without the check, org.json's optString() would turn `"apiKey": null` into the
+     * literal string "null" rather than clearing it.
+     */
+    private fun isUnset(root: JSONObject, name: String): Boolean =
+        root.has(name) && root.opt(name) === JSONObject.NULL
+
+    /**
+     * The merged result of overlaying the file onto the current settings. Building this
+     * first is what allows everything to be checked before any of it is written.
+     */
+    private class Plan(
+        val baseUrl: String,
+        val model: String,
+        val apiKey: String,
+        val systemPrompt: String,
+        val authHeader: String,
+        val authScheme: String,
+        val extraHeaders: String,
+        val extraQuery: String,
+        val extraBody: String,
+        val chatPath: String,
+        val modelsPath: String,
+        val temperature: String,
+        val maxTokens: String,
+        val timeoutSeconds: Int,
+        val allowCleartext: Boolean,
+        val applied: List<String>
+    ) {
+        fun applyTo(prefs: Prefs) {
+            prefs.baseUrl = baseUrl
+            prefs.model = model
+            prefs.apiKey = apiKey
+            prefs.systemPrompt = systemPrompt
+            prefs.authHeader = authHeader
+            prefs.authScheme = authScheme
+            prefs.extraHeaders = extraHeaders
+            prefs.extraQuery = extraQuery
+            prefs.extraBody = extraBody
+            prefs.chatPath = chatPath
+            prefs.modelsPath = modelsPath
+            prefs.temperature = temperature
+            prefs.maxTokens = maxTokens
+            prefs.timeoutSeconds = timeoutSeconds
+            prefs.allowCleartext = allowCleartext
+        }
+
+        fun summary(source: String): String {
+            val host = baseUrl.substringAfter("://").substringBefore('/')
+            return buildString {
+                append("File: ").append(source).append('\n')
+                append("Model: ").append(model).append('\n')
+                append("Server: ").append(host).append('\n')
+                append("API key: ").append(if (apiKey.isBlank()) "not set" else "set").append('\n')
+                if (allowCleartext) append("Plain http:// allowed").append('\n')
+                append("Applied: ").append(applied.joinToString(", "))
+            }
+        }
+    }
+
+    private fun buildPlan(root: JSONObject, prefs: Prefs): Plan {
+        val applied = mutableListOf<String>()
+
+        val version = root.optInt("version", SUPPORTED_VERSION)
+        if (version != SUPPORTED_VERSION) {
+            throw Invalid(
+                "Unsupported version $version.\nThis build understands version $SUPPORTED_VERSION."
+            )
+        }
+
+        // A present field wins; an absent one keeps whatever is already configured.
+        fun text(name: String, current: String): String =
+            if (root.has(name)) {
+                applied += name
+                if (isUnset(root, name)) "" else root.optString(name).trim()
+            } else {
+                current
+            }
+
+        // Same, but the value has to be a JSON object.
+        fun objectField(name: String, current: String): String {
+            if (!root.has(name)) return current
+            val value = root.optJSONObject(name)
+                ?: throw Invalid("\"$name\" must be a JSON object, e.g. {\"key\": \"value\"}.")
+            applied += name
+            return value.toString()
+        }
+
+        // Numbers or numeric strings, so `0.7` and `"0.7"` both work.
+        fun raw(name: String, current: String): String =
+            if (root.has(name)) {
+                applied += name
+                if (isUnset(root, name)) "" else root.get(name).toString().trim()
+            } else {
+                current
+            }
+
+        val baseUrl = text("baseUrl", prefs.baseUrl).trimEnd('/')
+        if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
+            throw Invalid("\"baseUrl\" must start with http:// or https://.")
+        }
+
+        val allowCleartext = when {
+            !root.has("allowCleartext") -> prefs.allowCleartext
+            root.get("allowCleartext") is Boolean -> {
+                applied += "allowCleartext"
+                root.getBoolean("allowCleartext")
+            }
+            else -> throw Invalid("\"allowCleartext\" must be true or false.")
+        }
+
+        if (baseUrl.startsWith("http://") && !allowCleartext) {
+            throw Invalid(
+                "baseUrl is plain http://, but \"allowCleartext\" is not true.\n\n" +
+                    "Add \"allowCleartext\": true to confirm the endpoint is yours " +
+                    "(a local Ollama or LM Studio, for example)."
+            )
+        }
+
+        val model = text("model", prefs.model)
+        if (model.isBlank()) throw Invalid("\"model\" cannot be blank.")
+
+        val chatPath = text("chatPath", prefs.chatPath)
+        if (chatPath.isBlank()) throw Invalid("\"chatPath\" cannot be blank.")
+
+        val modelsPath = text("modelsPath", prefs.modelsPath)
+        if (modelsPath.isBlank()) throw Invalid("\"modelsPath\" cannot be blank.")
+
+        val auth = root.optJSONObject("auth")
+        if (root.has("auth") && auth == null) {
+            throw Invalid("\"auth\" must be a JSON object with optional \"header\" and \"scheme\".")
+        }
+        val authHeader = auth?.optString("header")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: prefs.authHeader
+        val authScheme = if (auth != null && auth.has("scheme")) {
+            auth.optString("scheme").trim()
+        } else {
+            prefs.authScheme
+        }
+        if (auth != null) applied += "auth"
+
+        val extraHeaders = objectField("headers", prefs.extraHeaders)
+        val extraQuery = objectField("query", prefs.extraQuery)
+        val extraBody = objectField("body", prefs.extraBody)
+
+        val temperature = raw("temperature", prefs.temperature)
+        if (temperature.isNotBlank()) {
+            val value = temperature.toDoubleOrNull()
+                ?: throw Invalid("\"temperature\" must be a number.")
+            if (value < 0.0 || value > 2.0) {
+                throw Invalid("\"temperature\" must be between 0 and 2.")
+            }
+        }
+
+        val maxTokens = raw("maxTokens", prefs.maxTokens)
+        if (maxTokens.isNotBlank()) {
+            val value = maxTokens.toIntOrNull()
+                ?: throw Invalid("\"maxTokens\" must be a whole number.")
+            if (value < 1 || value > 200_000) {
+                throw Invalid("\"maxTokens\" must be between 1 and 200000.")
+            }
+        }
+
+        val timeoutSeconds = if (root.has("timeoutSeconds")) {
+            applied += "timeoutSeconds"
+            val value = root.optInt("timeoutSeconds", -1)
+            if (value < 5 || value > 600) {
+                throw Invalid("\"timeoutSeconds\" must be a whole number between 5 and 600.")
+            }
+            value
+        } else {
+            prefs.timeoutSeconds
+        }
+
+        return Plan(
+            baseUrl = baseUrl,
+            model = model,
+            apiKey = text("apiKey", prefs.apiKey),
+            systemPrompt = text("systemPrompt", prefs.systemPrompt),
+            authHeader = authHeader,
+            authScheme = authScheme,
+            extraHeaders = extraHeaders,
+            extraQuery = extraQuery,
+            extraBody = extraBody,
+            chatPath = chatPath,
+            modelsPath = modelsPath,
+            temperature = temperature,
+            maxTokens = maxTokens,
+            timeoutSeconds = timeoutSeconds,
+            allowCleartext = allowCleartext,
+            applied = applied
+        )
+    }
+}

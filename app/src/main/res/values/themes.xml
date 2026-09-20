@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Deliberately a Light theme, not DayNight: the transcript uses fixed light
+         backgrounds, so following the system into dark mode would look broken. -->
+    <style name="Theme.Kaiwa" parent="Theme.AppCompat.Light.DarkActionBar">
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorPrimaryDark">@color/primary_dark</item>
+        <item name="colorAccent">@color/accent</item>
+
+        <!--
+            Slimmer than the stock 56dp. AppCompat's ActionBarView takes its height from
+            ?attr/actionBarSize, which sits in the theme chain below this one, so an
+            override here is what reaches it. The framework attribute is set alongside it
+            for anything that reads the platform value instead.
+        -->
+        <item name="actionBarSize">@dimen/action_bar_height</item>
+        <item name="android:actionBarSize">@dimen/action_bar_height</item>
+    </style>
+</resources>

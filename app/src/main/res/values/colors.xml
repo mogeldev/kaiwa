@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#1F5C3A</color>
+    <color name="primary_dark">#12402A</color>
+    <color name="accent">#FFB74D</color>
+
+    <color name="kaiwa_bg">#FFFFFF</color>
+    <color name="user_bg">#E8F1EA</color>
+    <color name="error_bg">#FDE7E7</color>
+    <color name="divider">#DDDDDD</color>
+
+    <!--
+        The keypad navigation highlight. Semi-transparent on purpose: the transcript
+        draws it over the top of its tinted rows, so it has to let text show through.
+    -->
+    <color name="list_selector">#80FFB74D</color>
+</resources>

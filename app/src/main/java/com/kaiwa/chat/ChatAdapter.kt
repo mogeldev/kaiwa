@@ -1,0 +1,65 @@
+package com.kaiwa.chat
+
+import android.content.Context
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.TextView
+
+/**
+ * Renders the transcript.
+ *
+ * A plain BaseAdapter over a ListView rather than RecyclerView: on a 1 GB device the
+ * built-in widget is lighter and has zero extra dependencies.
+ */
+class ChatAdapter(private val context: Context) : BaseAdapter() {
+
+    private val items = mutableListOf<Message>()
+
+    fun submit(messages: List<Message>) {
+        items.clear()
+        items.addAll(messages)
+        notifyDataSetChanged()
+    }
+
+    override fun getCount(): Int = items.size
+    override fun getItem(position: Int): Message = items[position]
+    override fun getItemId(position: Int): Long = position.toLong()
+
+    override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+        val view = convertView
+            ?: LayoutInflater.from(context).inflate(R.layout.item_message, parent, false)
+
+        val message = items[position]
+        val who = view.findViewById<TextView>(R.id.textWho)
+        val body = view.findViewById<TextView>(R.id.textBody)
+
+        when {
+            message.pending -> {
+                who.text = context.getString(R.string.speaker_kaiwa)
+                body.text = context.getString(R.string.thinking)
+            }
+            message.isError -> {
+                who.text = context.getString(R.string.speaker_error)
+                body.text = message.content
+            }
+            message.isUser -> {
+                who.text = context.getString(R.string.speaker_you)
+                body.text = message.content
+            }
+            else -> {
+                who.text = context.getString(R.string.speaker_kaiwa)
+                body.text = message.content
+            }
+        }
+
+        view.setBackgroundColor(context.getColor(when {
+            message.isError -> R.color.error_bg
+            message.isUser -> R.color.user_bg
+            else -> R.color.kaiwa_bg
+        }))
+
+        return view
+    }
+}
