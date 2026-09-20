@@ -42,7 +42,17 @@ import javax.net.ssl.SSLException
 object ApiClient {
 
     sealed class Result {
-        data class Success(val content: String) : Result()
+        /**
+         * [promptTokens] and [completionTokens] are what the turn cost, summed over its
+         * tool rounds, or 0 when the server did not say. Usage is reported inconsistently
+         * across providers, and a missing number is not worth failing a reply over.
+         */
+        data class Success(
+            val content: String,
+            val promptTokens: Int = 0,
+            val completionTokens: Int = 0
+        ) : Result()
+
         data class Failure(val message: String) : Result()
     }
 
@@ -92,6 +102,9 @@ object ApiClient {
         val endpoint = buildEndpoint(prefs, prefs.chatPath)
         val messages = buildMessages(prefs, history)
 
+        var promptTokens = 0
+        var completionTokens = 0
+
         // One pass more than there are tool rounds, so the last request is always free to
         // answer in words, and a model that only ever asks for tools gets cut off.
         repeat(MAX_TOOL_ROUNDS + 1) { round ->
@@ -100,9 +113,22 @@ object ApiClient {
                 is Result.Success -> posted.content
             }
 
-            val message = firstChoiceMessage(raw) ?: return Result.Success(extractContent(raw))
-            val calls = message.optJSONArray("tool_calls")
-            if (calls == null || calls.length() == 0) return Result.Success(extractContent(raw))
+            val response = parseObject(raw)
+
+            // Summed over the rounds rather than reported per request: one question can be
+            // three requests when tools are involved, and the bill is the total.
+            val usage = response.optJSONObject("usage")
+            promptTokens += usage?.optInt("prompt_tokens", 0) ?: 0
+            completionTokens += usage?.optInt("completion_tokens", 0) ?: 0
+
+            val message = response.optJSONArray("choices")
+                ?.optJSONObject(0)
+                ?.optJSONObject("message")
+            val calls = message?.optJSONArray("tool_calls")
+
+            if (calls == null || calls.length() == 0) {
+                return Result.Success(extractContent(response), promptTokens, completionTokens)
+            }
 
             if (round == MAX_TOOL_ROUNDS) {
                 return Result.Failure("The model kept asking for tools instead of answering.")
@@ -125,13 +151,6 @@ object ApiClient {
             prefs, "POST", endpoint,
             Body(json.size, JSON_CONTENT_TYPE) { it.write(json) }
         ) { raw -> Result.Success(raw) }
-    }
-
-    /** The reply's message object, or null when the response is not a completion at all. */
-    private fun firstChoiceMessage(raw: String): JSONObject? = try {
-        JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
-    } catch (e: Exception) {
-        null
     }
 
     /** The assistant's turn, put back with its tool calls so the results have context. */
@@ -410,8 +429,9 @@ object ApiClient {
         return BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
     }
 
-    private fun extractContent(raw: String): String {
-        val choices = JSONObject(raw).optJSONArray("choices")
+    /** The replied text, or the reason there is none. Takes the parsed body, not the raw. */
+    private fun extractContent(response: JSONObject): String {
+        val choices = response.optJSONArray("choices")
             ?: return "The server returned an unexpected response."
         if (choices.length() == 0) return "The server returned an empty reply."
         val content = choices.getJSONObject(0)

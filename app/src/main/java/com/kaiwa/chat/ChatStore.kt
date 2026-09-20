@@ -138,7 +138,14 @@ object ChatStore {
                 .toList()
                 .takeLast(MAX_MESSAGES)
                 .forEach { m ->
-                    arr.put(JSONObject().put("role", m.role).put("content", m.content))
+                    val o = JSONObject().put("role", m.role).put("content", m.content)
+                    // Written only when there is something to write, so a file saved by a
+                    // build that knew nothing of these differs by nothing but the keys.
+                    if (m.time > 0) o.put("time", m.time)
+                    if (m.tokensIn > 0 || m.tokensOut > 0) {
+                        o.put("tokensIn", m.tokensIn).put("tokensOut", m.tokensOut)
+                    }
+                    arr.put(o)
                 }
             chatFile(context, id).writeText(arr.toString())
             touch(context, id)
@@ -164,7 +171,17 @@ object ChatStore {
             val o = arr.getJSONObject(i)
             val role = o.optString("role")
             val content = o.optString("content")
-            if (role.isNotBlank() && content.isNotBlank()) out.add(Message(role, content))
+            if (role.isNotBlank() && content.isNotBlank()) {
+                out.add(
+                    Message(
+                        role = role,
+                        content = content,
+                        time = o.optLong("time", 0L),
+                        tokensIn = o.optInt("tokensIn", 0),
+                        tokensOut = o.optInt("tokensOut", 0)
+                    )
+                )
+            }
         }
         return out
     }

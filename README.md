@@ -63,11 +63,17 @@ padding had been making it 45dp.
 
 The palette is dark and the blue belongs to the user. Messages are bubbles: the user's pushed
 right in steel blue, Kaiwa's left in grey, and the side is the only thing that says who is
-talking - there are no speaker labels, and no timestamps either, because `Message` has never
-carried one. Each bubble draws the corner nearest the edge it sits against tighter than the
-rest, which reads as a tail without needing a custom path, and a bubble is a `TextView`
-rather than a container because `maxWidth` - the thing that stops a long reply filling the
-screen - is a `TextView` attribute.
+talking - there are no speaker labels. Each bubble draws the corner nearest the edge it sits
+against tighter than the rest, which reads as a tail without needing a custom path, and a
+bubble is a `TextView` rather than a container because `maxWidth` - the thing that stops a
+long reply filling the screen - is a `TextView` attribute.
+
+Each bubble ends with a smaller, muted stamp: the time it was sent, and for a reply what the
+turn cost as `in→out` tokens. It is a span on the end of the same string rather than a line
+beneath the bubble, because a line of its own costs about 14dp on every message - and on a
+two-word message that is nearly half the bubble again. Times and counts are written to the
+chat file with everything else, so they survive a restart; a chat saved before they existed
+simply shows none, rather than a wrong one.
 
 Blue does two jobs and no more: the user's own bubbles, and showing where the D-pad is.
 Nothing is blue at rest - no important button, no primary action - so a blue surface can
@@ -109,6 +115,9 @@ stops one - because the column is narrow and there is nowhere for a second contr
 - **Answers it has to look up.** With `"tools": [...]` the model can ask the app for the
   weather, the air quality and pollen, or a Wikipedia summary, so it answers with numbers and
   facts rather than an apology. See [Tools the app runs itself](#tools-the-app-runs-itself).
+- **Times, and what each reply cost.** Every bubble ends with the time it was sent, and a reply
+  also carries the tokens that turn used - summed over its tool rounds, since one question can
+  be three requests.
 - **The transcript is never a focus target.** The keypad cannot select it and it never draws
   a highlight; scrolling belongs to the ▲/▼ buttons, and an arriving message pulls the list
   back to the end.

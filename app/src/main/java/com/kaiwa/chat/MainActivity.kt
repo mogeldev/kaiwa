@@ -341,7 +341,14 @@ class MainActivity : AppCompatActivity() {
                 // same way a failed reply does. Nothing is filed to disk: error rows are
                 // transient by design.
                 if (chatId == target) {
-                    messages.add(Message(Message.ROLE_ASSISTANT, result.message, isError = true))
+                    messages.add(
+                        Message(
+                            role = Message.ROLE_ASSISTANT,
+                            content = result.message,
+                            isError = true,
+                            time = System.currentTimeMillis()
+                        )
+                    )
                     refresh()
                     scrollToBottom()
                 } else {
@@ -380,7 +387,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun deliverTo(target: String, text: String) {
         val stored = ChatStore.loadMessages(this, target)
-        stored.add(Message(Message.ROLE_USER, text))
+        stored.add(Message(Message.ROLE_USER, text, time = System.currentTimeMillis()))
         ChatStore.nameFromFirstMessage(this, target, text)
 
         // File the question before asking, for the same reason send() does.
@@ -415,7 +422,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.editInput.setText("")
-        messages.add(Message(Message.ROLE_USER, text))
+        messages.add(Message(Message.ROLE_USER, text, time = System.currentTimeMillis()))
 
         // The first message names an untitled chat, so no title ever has to be typed.
         // The name shows in the chat list; the chat screen itself is never titled.
@@ -450,9 +457,19 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun replyFrom(result: ApiClient.Result): Message = when (result) {
-        is ApiClient.Result.Success -> Message(Message.ROLE_ASSISTANT, result.content)
-        is ApiClient.Result.Failure ->
-            Message(Message.ROLE_ASSISTANT, result.message, isError = true)
+        is ApiClient.Result.Success -> Message(
+            role = Message.ROLE_ASSISTANT,
+            content = result.content,
+            time = System.currentTimeMillis(),
+            tokensIn = result.promptTokens,
+            tokensOut = result.completionTokens
+        )
+        is ApiClient.Result.Failure -> Message(
+            role = Message.ROLE_ASSISTANT,
+            content = result.message,
+            isError = true,
+            time = System.currentTimeMillis()
+        )
     }
 
     /**
