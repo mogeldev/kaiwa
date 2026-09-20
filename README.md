@@ -1,48 +1,14 @@
 # Kaiwa
 
-A minimal AI chat app for the **KYOCERA NP902KC** keitai (Android 8.1 / API 27).
-Talks to any **OpenAI-compatible** API; defaults to **DeepSeek**.
+A **keypad-first** AI chat app for the **KYOCERA NP902KC** - a Japanese Android 8.1 flip
+phone with **no touchscreen**. It talks to any **OpenAI-compatible** API; the default is
+**DeepSeek**.
 
-## Target device
+The whole app is shaped by that handset: 320dp of width, a numeric keypad for input, no
+touch, 917 MB of RAM, and every dp of height contested. It is written around those
+constraints rather than squeezed into them afterwards.
 
-Discovered over `adb` - this is not a normal phone, so don't assume modern defaults.
-
-| Property | Value |
-| --- | --- |
-| Model | KYOCERA NP902KC (`902KC`) |
-| Android | 8.1 Oreo, **API 27** |
-| CPU | Quad Cortex-A7 (Qualcomm msm8909 / Snapdragon 210) |
-| ABI | **armeabi-v7a only** (32-bit) |
-| RAM | **917 MB total** |
-| Screen | 480x854 @ 240dpi = **320dp x 569dp** |
-| Touchscreen | **None** - `android.hardware.touchscreen` is absent |
-| Pointer | `keyptr`: absolute pointer + `BTN_TOUCH` (`INPUT_PROP_POINTER`) |
-| Keypad | 0-9, `*`, D-pad (up/down/left/right), ENTER, SEND, CLEAR, F1-F7 |
-| Launcher | `jp.kyocera.afphome` |
-| Free /data | ~2.8 GB |
-
-Because there is no touchscreen, the manifest declares:
-
-```xml
-<uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-```
-
-Without that the APK can be refused installation on touch-less hardware.
-
-## What it is
-
-- Any number of chats, switchable from a list (see "Chats" below).
-- A first-run welcome screen that offers the config import, rather than opening onto
-  Settings (see "First run" below).
-- **Green SEND key** sends the message (see the keypad quirks below - this matters).
-- Settings screen for API key, base URL, model and system prompt.
-- All of it importable from a JSON file, so the keypad is never in the way
-  (see "Configuring by file"), including endpoints that are not DeepSeek.
-- Everything persisted as small JSON files in the app's private storage.
-- No networking or JSON libraries: `HttpURLConnection` + `org.json` are already on
-  the device, so the APK stays small and memory use stays low on a 1 GB phone.
-
-## The screen
+## What it looks like
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -77,6 +43,110 @@ Labels are symbols because words do not fit. The right-hand column is 62dp wide,
 
 **The microphone is a placeholder** - voice input is not implemented, and pressing it says
 so.
+
+## What it does
+
+- **Any number of chats.** Switch, create and delete them from a list. Each takes its name
+  from the first message sent, so a title never has to be typed on a numeric keypad.
+- **The green SEND key sends.** `ENTER` sends too, while the input has focus.
+- **The transcript is never a focus target.** The keypad cannot select it and it never draws
+  a highlight; scrolling belongs to the ▲/▼ buttons, and an arriving message pulls the list
+  back to the end.
+- **A first-run welcome screen** offers the config import rather than dropping the user onto
+  Settings, which would ask for a 35-character key on a numeric keypad.
+- **Everything configurable from a JSON file** - API key, base URL, model, system prompt,
+  auth header and scheme, extra headers/query/body, request paths, temperature, max tokens,
+  timeout, cleartext. See [Configuring by file](#configuring-by-file).
+- **Not just DeepSeek.** OpenAI, Azure OpenAI, OpenRouter, a local Ollama or LM Studio all
+  work; the fields above exist for the ones that are not plain OpenAI.
+- **It waits for the whole reply** instead of streaming. A partial repaint on a Snapdragon
+  210 is worse than a pause.
+- **No networking or JSON libraries.** `HttpURLConnection` and `org.json` are already on the
+  device, so the APK stays small and memory use stays low on a 1 GB phone.
+- **No storage permission at all.** The config import goes through the Storage Access
+  Framework, which grants read access to the one document that was picked.
+
+## Contents
+
+- [Requirements](#requirements)
+- [Build and install](#build-and-install)
+- [First run](#first-run)
+- [Configuring by file](#configuring-by-file)
+- [Chats](#chats)
+- [The handset](#the-handset)
+- [Two device quirks that will bite you](#two-device-quirks-that-will-bite-you)
+- [Why keypad handling uses dispatchKeyEvent, not onKeyDown](#why-keypad-handling-uses-dispatchkeyevent-not-onkeydown)
+- [The Settings screen](#the-settings-screen)
+- [Entering the API key without typing it](#entering-the-api-key-without-typing-it)
+- [Toolchain](#toolchain)
+- [Repository layout](#repository-layout)
+
+## Requirements
+
+| | |
+| --- | --- |
+| JDK | 17 or newer. The build has only been exercised against Android Studio's bundled JBR. |
+| Android SDK | `compileSdk 37`, `build-tools 37.0.0` |
+| Gradle | none needed separately - `gradlew` pins 9.7.1 |
+| Target | the NP902KC, or an x86_64 emulator (see [Build and install](#build-and-install)) |
+| An API key | from any OpenAI-compatible provider, or a local server |
+
+## Build and install
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+
+.\gradlew.bat :app:assembleDebug
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb shell am start -n com.kaiwa.chat.debug/com.kaiwa.chat.MainActivity
+```
+
+Watch for the **Kyocera data dialog** on install and answer **Yes** - see
+[Two device quirks](#two-device-quirks-that-will-bite-you) for why this matters. On a fresh
+install the app lands on the welcome screen, not on Settings.
+
+With more than one machine attached, plain `adb` fails with "more than one device", so the
+target has to be named with `-s`.
+
+### Development against the emulator
+
+The APK contains **no native libraries** - it is pure Java/Kotlin - so an x86_64 emulator
+runs it natively, with no ARM translation and no rebuild. The AVD is set up to match the
+handset exactly:
+
+| Setting | Value |
+| --- | --- |
+| Image | `system-images;android-27;default;x86_64` (Android 8.1, the device's own API level) |
+| Screen | `480x854` at `240dpi` - the same 320dp x 569dp |
+| Name | `kaiwa` |
+| Acceleration | WHPX on Windows |
+
+Two `config.ini` entries were needed beyond the stock Nexus One profile:
+
+- `hw.keyboard=yes` - the profile ships with `no`, and without it the host keyboard never
+  reaches the guest. With it, the emulator's own `qwerty.kl` already maps the arrow
+  scancodes to the D-pad (`103/105/106/108`), `232` to `DPAD_CENTER` and `231` to `CALL`,
+  which is the green SEND key.
+- `show_ime_with_hard_keyboard=0` - otherwise the emulator shows an on-screen IME covering
+  half the screen, which the real device never does.
+
+So the arrow keys drive the D-pad, `ENTER` is the centre key (and sends from the message
+box), and `Esc` is Back:
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd kaiwa -gpu auto
+```
+
+`dev.ps1` is the loop - build, install, launch - and because both machines can be attached
+at once it always names its target:
+
+```powershell
+.\dev.ps1                        # the emulator, emulator-5554
+.\dev.ps1 -Serial <phone-serial> # the NP902KC, as shown by `adb devices`
+```
+
+The emulator cannot reproduce the Kyocera data restriction, TT9, or the absence of a
+touchscreen, so those still have to be checked on the handset.
 
 ## First run
 
@@ -118,103 +188,6 @@ launcher activity and is not exported; `MainActivity` remains the entry point.
 An import can succeed and still leave no key (a file that only names a model, or one that
 unsets the key with `null`). Rather than reopening the same screen with no explanation, that
 case says so in the status line under the buttons.
-
-## Chats
-
-| Action | Where |
-| --- | --- |
-| Switch, create, delete | the 💬 symbol in the header |
-| Name | automatic, from the first message sent |
-
-A chat takes its name from the first user message, trimmed to 38 characters, so a title
-never has to be typed on a numeric keypad. It stays "New chat" until it has one.
-
-Storage is an index plus one file per chat, not a single document:
-
-```
-filesDir/chats/
-  index.json     [ {"id":"…","title":"…","updated":…}, … ]
-  <id>.json      [ {"role":"user","content":"…"}, … ]
-```
-
-One file per chat means sending a message rewrites only that conversation, which keeps
-every save small and bounded on a Snapdragon 210, and a chat that gets corrupted cannot
-take the others down with it. Deleting a chat removes its file; deleting the last one
-creates a fresh empty chat, so there is always somewhere to type.
-
-Upgrading from the single-conversation version folds the old `conversation.json` into the
-first chat and renames it to `conversation.json.migrated` rather than deleting it.
-
-## Two device quirks that will bite you
-
-### 1. Kyocera per-app mobile data restriction (`jp.kyocera.restrictdata`)
-
-This device **blocks network access per app** until you approve it. On every install
-(or reinstall) `NfpAppInstallReceiver` shows a dialog:
-
-> **Alert**
-> Data communication of this app is restricted.
-> Do you want to remove the restriction?
-> Yes / **No**
-
-If it is dismissed or answered **No**, the app's traffic is refused - instantly and
-completely. Symptoms look exactly like a broken app or dead network:
-
-- TCP connections fail immediately ("Connection refused")
-- DNS fails (`UnknownHostException`)
-- The system still reports the network as `VALIDATED`, because that flag is stale
-
-Answer **Yes**. The restriction is keyed to the package, so it survives a `pm clear`,
-but every fresh install asks again.
-
-Note this is *not* the same thing as `jp.co.bbss.android.security.sagiwall_softbank_nfp`
-(SoftBank's Sagi Wall), which is also present on the device.
-
-### 2. The virtual cursor steals the D-pad, and EditText steals it back
-
-An enabled **virtual cursor** makes the D-pad drive an on-screen pointer instead of
-moving focus, which looks exactly like a frozen UI. Disabling it restored ordinary D-pad
-navigation. An earlier version of this README blamed the TT9 IME for eating arrow keys;
-that was wrong, and TT9 is not the cause.
-
-The remaining problem is real, and it is not device-specific: a focused `EditText`
-consumes the arrow keys for caret movement, so `UP`/`DOWN` never reach focus search. On a
-screen whose controls sit to the right of the input, that leaves every button unreachable
-the moment you start typing. `MainActivity.dispatchKeyEvent` therefore moves focus itself:
-
-| When focus is | Key | Result |
-| --- | --- | --- |
-| the input | `UP` | the header (Chats) |
-| the input | `DOWN` | Send |
-
-`LEFT`/`RIGHT` are deliberately left alone, so they still move the caret while editing.
-
-The transcript is **never a focus target**. It is read rather than navigated, so the keypad
-cannot land on it and it never draws a highlight; scrolling belongs to the ▲/▼ buttons
-alone. That also means the header is a single press up from the input.
-
-## Why keypad handling uses dispatchKeyEvent, not onKeyDown
-
-Both activities handle keys in `dispatchKeyEvent`. This was a real bug found by testing
-on the device: `onKeyDown` never fired for the keys that matter.
-
-- `Button` **consumes** `ENTER`/`DPAD_CENTER` to perform its click.
-- The view hierarchy **consumes** D-pad presses while moving focus.
-
-Those events therefore never reach `Activity.onKeyDown`. `dispatchKeyEvent` runs before
-view dispatch and sees every key. Keep this in mind for anything keypad-related.
-
-## Settings
-
-| Field | Default |
-| --- | --- |
-| Base URL | `https://api.deepseek.com` |
-| Model | `deepseek-chat` |
-| System prompt | short-reply prompt tuned for a 320dp screen |
-
-`Test connection` calls `GET /models` - it validates the key, lists the models the key
-can use, and is the quickest way to confirm networking. It is triggered by the green
-SEND key.
 
 ## Configuring by file
 
@@ -340,62 +313,131 @@ If the config carries an API key, that key now sits wherever you chose to put th
 Pick a location you are happy with, and remove the file from the phone once you are done
 with it in that form.
 
-## Build and install
+## Chats
 
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-cd "C:\Users\admin\Documents\Default Project\Kaiwa"
-
-.\gradlew.bat :app:assembleDebug
-adb install -r app\build\outputs\apk\debug\app-debug.apk
-adb shell am start -n com.kaiwa.chat.debug/com.kaiwa.chat.MainActivity
-```
-
-Watch for the Kyocera data dialog on install and answer **Yes**. On a fresh install the app
-lands on the welcome screen, not on Settings.
-
-Once the emulator below is attached as well, plain `adb` fails with "more than one device",
-so the target has to be named with `-s`.
-
-### Development against the emulator
-
-The APK contains **no native libraries** - it is pure Java/Kotlin - so an x86_64 emulator
-runs it natively, with no ARM translation and no rebuild. The AVD is set up to match the
-handset exactly:
-
-| Setting | Value |
+| Action | Where |
 | --- | --- |
-| Image | `system-images;android-27;default;x86_64` (Android 8.1, the device's own API level) |
-| Screen | `480x854` at `240dpi` - the same 320dp x 569dp |
-| Name | `kaiwa` |
-| Acceleration | WHPX on this Ryzen 7 |
+| Switch, create, delete | the 💬 symbol in the header |
+| Name | automatic, from the first message sent |
 
-Two `config.ini` entries were needed beyond the stock Nexus One profile:
+A chat takes its name from the first user message, trimmed to 38 characters, so a title
+never has to be typed on a numeric keypad. It stays "New chat" until it has one.
 
-- `hw.keyboard=yes` - the profile ships with `no`, and without it the host keyboard never
-  reaches the guest. With it, the emulator's own `qwerty.kl` already maps the arrow
-  scancodes to the D-pad (`103/105/106/108`), `232` to `DPAD_CENTER` and `231` to `CALL`,
-  which is the green SEND key.
-- `show_ime_with_hard_keyboard=0` - otherwise the emulator shows an on-screen IME covering
-  half the screen, which the real device never does.
+Storage is an index plus one file per chat, not a single document:
 
-So the arrow keys drive the D-pad, `ENTER` is the centre key (and sends from the message
-box), and `Esc` is Back:
-
-```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd kaiwa -gpu auto
+```
+filesDir/chats/
+  index.json     [ {"id":"…","title":"…","updated":…}, … ]
+  <id>.json      [ {"role":"user","content":"…"}, … ]
 ```
 
-`dev.ps1` is the loop - build, install, launch - and because both machines can be attached
-at once it always names its target:
+One file per chat means sending a message rewrites only that conversation, which keeps
+every save small and bounded on a Snapdragon 210, and a chat that gets corrupted cannot
+take the others down with it. Deleting a chat removes its file; deleting the last one
+creates a fresh empty chat, so there is always somewhere to type.
 
-```powershell
-.\dev.ps1                        # emulator-5554
-.\dev.ps1 -Serial <serial>   # the NP902KC
+Upgrading from the single-conversation version folds the old `conversation.json` into the
+first chat and renames it to `conversation.json.migrated` rather than deleting it.
+
+## The handset
+
+Discovered over `adb` - this is not a normal phone, so don't assume modern defaults.
+
+| Property | Value |
+| --- | --- |
+| Model | KYOCERA NP902KC (`902KC`) |
+| Android | 8.1 Oreo, **API 27** |
+| CPU | Quad Cortex-A7 (Qualcomm msm8909 / Snapdragon 210) |
+| ABI | **armeabi-v7a only** (32-bit) |
+| RAM | **917 MB total** |
+| Screen | 480x854 @ 240dpi = **320dp x 569dp** |
+| Touchscreen | **None** - `android.hardware.touchscreen` is absent |
+| Pointer | `keyptr`: absolute pointer + `BTN_TOUCH` (`INPUT_PROP_POINTER`) |
+| Keypad | 0-9, `*`, D-pad (up/down/left/right), ENTER, SEND, CLEAR, F1-F7 |
+| Launcher | `jp.kyocera.afphome` |
+| Free /data | ~2.8 GB |
+
+Because there is no touchscreen, the manifest declares:
+
+```xml
+<uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 ```
 
-The emulator cannot reproduce the Kyocera data restriction, TT9, or the absence of a
-touchscreen, so those still have to be checked on the handset.
+Without that the APK can be refused installation on touch-less hardware.
+
+## Two device quirks that will bite you
+
+### 1. Kyocera per-app mobile data restriction (`jp.kyocera.restrictdata`)
+
+This device **blocks network access per app** until you approve it. On every install
+(or reinstall) `NfpAppInstallReceiver` shows a dialog:
+
+> **Alert**
+> Data communication of this app is restricted.
+> Do you want to remove the restriction?
+> Yes / **No**
+
+If it is dismissed or answered **No**, the app's traffic is refused - instantly and
+completely. Symptoms look exactly like a broken app or dead network:
+
+- TCP connections fail immediately ("Connection refused")
+- DNS fails (`UnknownHostException`)
+- The system still reports the network as `VALIDATED`, because that flag is stale
+
+Answer **Yes**. The restriction is keyed to the package, so it survives a `pm clear`,
+but every fresh install asks again.
+
+Note this is *not* the same thing as `jp.co.bbss.android.security.sagiwall_softbank_nfp`
+(SoftBank's Sagi Wall), which is also present on the device.
+
+### 2. The virtual cursor steals the D-pad, and EditText steals it back
+
+An enabled **virtual cursor** makes the D-pad drive an on-screen pointer instead of
+moving focus, which looks exactly like a frozen UI. Disabling it restored ordinary D-pad
+navigation. An earlier version of this README blamed the TT9 IME for eating arrow keys;
+that was wrong, and TT9 is not the cause.
+
+The remaining problem is real, and it is not device-specific: a focused `EditText`
+consumes the arrow keys for caret movement, so `UP`/`DOWN` never reach focus search. On a
+screen whose controls sit to the right of the input, that leaves every button unreachable
+the moment you start typing. `MainActivity.dispatchKeyEvent` therefore moves focus itself:
+
+| When focus is | Key | Result |
+| --- | --- | --- |
+| the input | `UP` | the header (Chats) |
+| the input | `DOWN` | Send |
+
+`LEFT`/`RIGHT` are deliberately left alone, so they still move the caret while editing.
+
+The transcript is **never a focus target**. It is read rather than navigated, so the keypad
+cannot land on it and it never draws a highlight; scrolling belongs to the ▲/▼ buttons
+alone. That also means the header is a single press up from the input.
+
+## Why keypad handling uses dispatchKeyEvent, not onKeyDown
+
+Both activities handle keys in `dispatchKeyEvent`. This was a real bug found by testing
+on the device: `onKeyDown` never fired for the keys that matter.
+
+- `Button` **consumes** `ENTER`/`DPAD_CENTER` to perform its click.
+- The view hierarchy **consumes** D-pad presses while moving focus.
+
+Those events therefore never reach `Activity.onKeyDown`. `dispatchKeyEvent` runs before
+view dispatch and sees every key. Keep this in mind for anything keypad-related.
+
+## The Settings screen
+
+| Field | Default |
+| --- | --- |
+| Base URL | `https://api.deepseek.com` |
+| Model | `deepseek-chat` |
+| System prompt | short-reply prompt tuned for a 320dp screen |
+
+`Test connection` calls `GET /models` - it validates the key, lists the models the key
+can use, and is the quickest way to confirm networking. It is triggered by the green
+SEND key.
+
+This screen is the manual route; anything it can set can also be set by
+[importing a file](#configuring-by-file), which is usually the kinder way on this keypad.
 
 ## Entering the API key without typing it
 
@@ -426,7 +468,7 @@ Force-stop first, or the running app overwrites the file with its in-memory copy
 | minSdk | 27 | The device's API level |
 | build-tools | 37.0.0 | |
 
-## Layout
+## Repository layout
 
 ```
 Kaiwa/
