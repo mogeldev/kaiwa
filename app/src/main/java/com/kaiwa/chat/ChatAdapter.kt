@@ -37,8 +37,14 @@ class ChatAdapter(private val context: Context) : BaseAdapter() {
 
         when {
             message.pending -> {
-                who.text = context.getString(R.string.speaker_kaiwa)
-                body.text = context.getString(R.string.thinking)
+                // A pending row is either the assistant thinking or a voice note
+                // still being transcribed, so the role decides which it is.
+                who.text = context.getString(
+                    if (message.isUser) R.string.speaker_you else R.string.speaker_kaiwa
+                )
+                body.text = context.getString(
+                    if (message.isUser) R.string.transcribing else R.string.thinking
+                )
             }
             message.isError -> {
                 who.text = context.getString(R.string.speaker_error)

@@ -1,6 +1,8 @@
 package com.kaiwa.chat
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -14,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import com.kaiwa.chat.databinding.ActivityMainBinding
 
 /**
@@ -31,11 +34,29 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: Prefs
     private lateinit var adapter: ChatAdapter
+    private lateinit var recorder: VoiceRecorder
 
     private val messages = mutableListOf<Message>()
     private val main = Handler(Looper.getMainLooper())
     private var sending = false
     private var chatId: String = ""
+
+    /** Voice input state. */
+    private var recording = false
+    private var transcribing = false
+
+    /**
+     * The chat a recording was made in. Transcription is slow enough that the user can
+     * have moved elsewhere by the time it comes back, and the message still belongs to
+     * the chat that asked for it.
+     */
+    private var recordingChatId = ""
+
+    /** The "Transcribing..." row, kept so it can be taken down again. */
+    private var transcribingRow: Message? = null
+
+    /** Stops a recording that has run to its limit, so a forgotten one cannot run away. */
+    private val autoStop = Runnable { finishRecording() }
 
     /**
      * The system file picker. Every MIME type is accepted rather than only
@@ -55,6 +76,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+    /** Recording needs a dangerous permission, asked for on the first press of the mic. */
+    private val requestMic =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) startRecording() else toast(R.string.mic_denied)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -62,6 +89,7 @@ class MainActivity : AppCompatActivity() {
 
         prefs = Prefs(this)
         adapter = ChatAdapter(this)
+        recorder = VoiceRecorder(this)
         binding.listMessages.adapter = adapter
 
         // First run: hand over to the welcome screen instead of opening Settings on the
@@ -82,9 +110,7 @@ class MainActivity : AppCompatActivity() {
         binding.buttonSend.setOnClickListener { send() }
         binding.buttonScrollUp.setOnClickListener { scrollTranscript(-1) }
         binding.buttonScrollDown.setOnClickListener { scrollTranscript(1) }
-        binding.buttonMic.setOnClickListener {
-            Toast.makeText(this, R.string.mic_unavailable, Toast.LENGTH_SHORT).show()
-        }
+        binding.buttonMic.setOnClickListener { toggleRecording() }
 
         // Send straight from the keyboard/IME without reaching for the button.
         binding.editInput.setOnEditorActionListener { _, actionId, event ->
@@ -109,6 +135,27 @@ class MainActivity : AppCompatActivity() {
         // were paused. It communicates by writing activeChatId rather than by result.
         val wanted = prefs.activeChatId
         if (wanted.isNotBlank() && wanted != chatId) openChat(wanted) else updateEmptyState()
+    }
+
+    /**
+     * A recording still running when the screen goes away is thrown away: the microphone
+     * is handed back, and nothing is uploaded for a message the user walked away from
+     * mid-sentence.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (recording) {
+            recording = false
+            main.removeCallbacks(autoStop)
+            recorder.cancel()
+            binding.editInput.setHint(R.string.hint_input)
+            updateControls()
+        }
+    }
+
+    override fun onDestroy() {
+        if (recording) recorder.cancel()
+        super.onDestroy()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -152,6 +199,9 @@ class MainActivity : AppCompatActivity() {
      * fastest way to send while typing. ENTER also sends, but only while the input holds
      * focus, so a focused button still handles its own click.
      *
+     * While a recording is running it stops that instead, since there is no other
+     * always-reachable key and "send" is meaningless with a microphone open.
+     *
      * Up and down are handled here rather than left to focus search: an EditText consumes
      * the arrow keys for caret movement, so from a focused input the D-pad would never
      * reach the buttons on the right. Left and right are deliberately not intercepted -
@@ -160,7 +210,7 @@ class MainActivity : AppCompatActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode == KeyEvent.KEYCODE_CALL) {
-                send()
+                if (recording) finishRecording() else send()
                 return true
             }
 
@@ -243,6 +293,162 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
+    // ---- voice input ----
+
+    /**
+     * One button, two jobs: it starts a recording and it stops one. The right-hand column
+     * is 62dp wide, so there is nowhere for a separate stop control to live.
+     */
+    private fun toggleRecording() {
+        if (recording) {
+            finishRecording()
+            return
+        }
+        if (transcribing || sending) return
+
+        if (!prefs.isVoiceConfigured) {
+            toast(R.string.mic_not_configured)
+            return
+        }
+
+        val granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) startRecording() else requestMic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private fun startRecording() {
+        try {
+            recorder.start()
+        } catch (e: Exception) {
+            toast(getString(R.string.mic_failed, e.message ?: e.javaClass.simpleName))
+            return
+        }
+
+        recording = true
+        recordingChatId = chatId
+        binding.editInput.setHint(R.string.hint_recording)
+        updateControls()
+
+        // A forgotten recording stops itself. Five minutes is already a long wait at the
+        // other end: this box spends about 23 seconds on a request before it starts.
+        main.postDelayed(autoStop, MAX_RECORDING_MS)
+    }
+
+    /**
+     * Stops the recorder and hands the audio to the transcription endpoint. Reached from
+     * the mic button, the green SEND key and the recording cap alike, so it latches on
+     * the first call and ignores the rest.
+     */
+    private fun finishRecording() {
+        if (!recording) return
+        recording = false
+        main.removeCallbacks(autoStop)
+        binding.editInput.setHint(R.string.hint_input)
+
+        val audio = recorder.stop()
+        if (audio == null) {
+            toast(R.string.mic_nothing_recorded)
+            updateControls()
+            return
+        }
+
+        transcribing = true
+
+        // A row of its own rather than a change of button: this box costs about twenty
+        // seconds before it has read a single frame, and the transcript is where the user
+        // is looking.
+        if (chatId == recordingChatId) {
+            val row = Message(Message.ROLE_USER, "", pending = true)
+            transcribingRow = row
+            messages.add(row)
+            refresh()
+            scrollToBottom()
+        }
+        updateControls()
+
+        val target = recordingChatId
+        val currentPrefs = prefs
+        Thread {
+            val result = ApiClient.transcribe(currentPrefs, audio)
+            audio.delete()
+            main.post { onTranscript(target, result) }
+        }.start()
+    }
+
+    private fun onTranscript(target: String, result: ApiClient.Result) {
+        transcribing = false
+        transcribingRow?.let { row ->
+            messages.remove(row)
+            transcribingRow = null
+            if (chatId == target) refresh()
+        }
+        updateControls()
+
+        when (result) {
+            is ApiClient.Result.Failure -> {
+                // A failed transcription reads as an error in the chat that asked, the
+                // same way a failed reply does. Nothing is filed to disk: error rows are
+                // transient by design.
+                if (chatId == target) {
+                    messages.add(Message(Message.ROLE_ASSISTANT, result.message, isError = true))
+                    refresh()
+                    scrollToBottom()
+                } else {
+                    toast(result.message)
+                }
+            }
+
+            is ApiClient.Result.Success -> {
+                val text = result.content
+                when {
+                    // Silence, or speech the model could not make anything of. Sending an
+                    // empty message would look like nothing happened at all.
+                    text.isBlank() -> toast(R.string.mic_nothing_transcribed)
+
+                    // The usual path: the words go into the input box and straight out
+                    // again, so a recording is one press to start and one to send.
+                    chatId == target -> {
+                        binding.editInput.setText(text)
+                        send()
+                    }
+
+                    // The user moved on while the box was thinking. The message belongs
+                    // to the chat that asked, not to whichever transcript happens to be
+                    // open now, so it is filed there instead of being sent into the wrong
+                    // conversation.
+                    else -> deliverTo(target, text)
+                }
+            }
+        }
+    }
+
+    /**
+     * Sends [text] to a chat that is not the one on screen, once its transcription
+     * arrives. Transcription takes tens of seconds, so the user being somewhere else by
+     * then is ordinary rather than an edge case.
+     */
+    private fun deliverTo(target: String, text: String) {
+        val stored = ChatStore.loadMessages(this, target)
+        stored.add(Message(Message.ROLE_USER, text))
+        ChatStore.nameFromFirstMessage(this, target, text)
+
+        // File the question before asking, for the same reason send() does.
+        ChatStore.saveMessages(this, target, stored)
+
+        val history = stored.filter { !it.pending && !it.isError }
+        val currentPrefs = prefs
+
+        Thread {
+            val result = ApiClient.send(currentPrefs, history)
+            main.post {
+                // If the user has come back to that chat its transcript is live again,
+                // and already holds the question; otherwise the reply waits on disk for
+                // the next time it is opened.
+                fileReply(target, replyFrom(result), null)
+            }
+        }.start()
+    }
+
     // ---- sending ----
 
     private fun send() {
@@ -269,7 +475,7 @@ class MainActivity : AppCompatActivity() {
         messages.add(placeholder)
 
         sending = true
-        setBusy(true)
+        updateControls()
         refresh()
         scrollToBottom()
 
@@ -285,36 +491,58 @@ class MainActivity : AppCompatActivity() {
         Thread {
             val result = ApiClient.send(currentPrefs, history)
             main.post {
-                val reply = when (result) {
-                    is ApiClient.Result.Success ->
-                        Message(Message.ROLE_ASSISTANT, result.content)
-                    is ApiClient.Result.Failure ->
-                        Message(Message.ROLE_ASSISTANT, result.message, isError = true)
-                }
                 sending = false
-                setBusy(false)
-
-                if (chatId == askedIn) {
-                    messages.remove(placeholder)
-                    messages.add(reply)
-                    ChatStore.saveMessages(this, askedIn, messages)
-                    refresh()
-                    scrollToBottom()
-                } else {
-                    // The user switched chats mid-request. File the reply under the chat
-                    // that asked, instead of showing it in the wrong transcript.
-                    val waiting = ChatStore.loadMessages(this, askedIn)
-                    waiting.add(reply)
-                    ChatStore.saveMessages(this, askedIn, waiting)
-                }
+                updateControls()
+                fileReply(askedIn, replyFrom(result), placeholder)
             }
         }.start()
     }
 
-    private fun setBusy(busy: Boolean) {
-        binding.buttonSend.isEnabled = !busy
-        binding.buttonSend.text =
-            getString(if (busy) R.string.sending else R.string.action_send)
+    private fun replyFrom(result: ApiClient.Result): Message = when (result) {
+        is ApiClient.Result.Success -> Message(Message.ROLE_ASSISTANT, result.content)
+        is ApiClient.Result.Failure ->
+            Message(Message.ROLE_ASSISTANT, result.message, isError = true)
+    }
+
+    /**
+     * Files a reply under the chat that asked for it, whether or not that is still the
+     * chat on screen. A switch mid-request must not drop the answer into the wrong
+     * transcript, and must not lose it either.
+     */
+    private fun fileReply(target: String, reply: Message, placeholder: Message?) {
+        if (chatId == target) {
+            placeholder?.let { messages.remove(it) }
+            messages.add(reply)
+            ChatStore.saveMessages(this, target, messages)
+            refresh()
+            scrollToBottom()
+        } else {
+            val waiting = ChatStore.loadMessages(this, target)
+            waiting.add(reply)
+            ChatStore.saveMessages(this, target, waiting)
+        }
+    }
+
+    /**
+     * The send and mic buttons, for every combination of idle, sending, recording and
+     * transcribing. They are the only status this screen has room for: the column is
+     * 62dp wide, so each button has to carry its own state.
+     */
+    private fun updateControls() {
+        val busy = sending || transcribing
+
+        binding.buttonSend.isEnabled = !busy && !recording
+        binding.buttonSend.text = getString(if (busy) R.string.sending else R.string.action_send)
+
+        // Enabled while recording, because that is how a recording is stopped.
+        binding.buttonMic.isEnabled = !busy
+        binding.buttonMic.text = getString(
+            when {
+                recording -> R.string.mic_stop
+                transcribing -> R.string.sending
+                else -> R.string.mic
+            }
+        )
     }
 
     private fun refresh() {
@@ -325,6 +553,14 @@ class MainActivity : AppCompatActivity() {
     private fun updateEmptyState() {
         binding.textEmpty.visibility =
             if (adapter.count == 0) View.VISIBLE else View.GONE
+    }
+
+    private fun toast(resId: Int) {
+        Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun toast(text: CharSequence) {
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -341,5 +577,13 @@ class MainActivity : AppCompatActivity() {
         list.post {
             if (adapter.count > 0) list.setSelection(adapter.count - 1)
         }
+    }
+
+    private companion object {
+        /**
+         * Five minutes of speech. Long enough for a real message, and still under the
+         * 25 MB the reverse proxy in front of the transcription box accepts.
+         */
+        const val MAX_RECORDING_MS = 5 * 60 * 1000L
     }
 }

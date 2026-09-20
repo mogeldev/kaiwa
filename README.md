@@ -41,14 +41,18 @@ Labels are symbols because words do not fit. The right-hand column is 62dp wide,
 "Send" wrapped onto two lines there. Every button in that column also sets
 `minWidth`/`minHeight` to 0, because the platform default is 88dp.
 
-**The microphone is a placeholder** - voice input is not implemented, and pressing it says
-so.
+The **microphone** records a voice note, has it transcribed, and sends the words to the chat
+API as if they had been typed. It is one button with two jobs - it starts a recording and it
+stops one - because the column is 62dp wide and there is nowhere for a second control. See
+[Voice input](#voice-input).
 
 ## What it does
 
 - **Any number of chats.** Switch, create and delete them from a list. Each takes its name
   from the first message sent, so a title never has to be typed on a numeric keypad.
 - **The green SEND key sends.** `ENTER` sends too, while the input has focus.
+- **Voice input.** The 🎤 button records, a speech-to-text endpoint transcribes it, and the
+  words go straight out as a message - no typing at all. See [Voice input](#voice-input).
 - **The transcript is never a focus target.** The keypad cannot select it and it never draws
   a highlight; scrolling belongs to the ▲/▼ buttons, and an arriving message pulls the list
   back to the end.
@@ -73,6 +77,7 @@ so.
 - [First run](#first-run)
 - [Configuring by file](#configuring-by-file)
 - [Chats](#chats)
+- [Voice input](#voice-input)
 - [The handset](#the-handset)
 - [Two device quirks that will bite you](#two-device-quirks-that-will-bite-you)
 - [Why keypad handling uses dispatchKeyEvent, not onKeyDown](#why-keypad-handling-uses-dispatchkeyevent-not-onkeydown)
@@ -90,6 +95,7 @@ so.
 | Gradle | none needed separately - `gradlew` pins 9.7.1 |
 | Target | the NP902KC, or an x86_64 emulator (see [Build and install](#build-and-install)) |
 | An API key | from any OpenAI-compatible provider, or a local server |
+| Voice input | optional - a speech-to-text endpoint, if you want the microphone to work |
 
 ## Build and install
 
@@ -247,10 +253,14 @@ handset, and `Download` is four presses down from the top level.
 | `timeoutSeconds` | `90` | 5-600; raise it for a slow local model |
 | `allowCleartext` | `false` | Required for any `http://` endpoint |
 
+Voice input is configured separately, in a nested `transcribe` object, because it is a
+different service from the chat provider - see [Voice input](#voice-input).
+
 ### Examples
 
 `config.example.json` is the DeepSeek default; `config.local.example.json` is a local
-Ollama. Three more, showing what the extra fields are for.
+Ollama; `config.voice.example.json` adds a transcription endpoint. Three more, showing what
+the extra fields are for.
 
 **OpenAI**
 
@@ -338,6 +348,82 @@ creates a fresh empty chat, so there is always somewhere to type.
 
 Upgrading from the single-conversation version folds the old `conversation.json` into the
 first chat and renames it to `conversation.json.migrated` rather than deleting it.
+
+## Voice input
+
+The 🎤 button records a voice note, has it transcribed, and sends the resulting words to the
+chat API as if they had been typed:
+
+```
+press 🎤  ->  record  ->  press ■  ->  POST /v2/transcribe  ->  POST /chat/completions
+```
+
+Auto-send is deliberate. On a numeric keypad, saying a sentence again is far less work than
+editing one, so there is no review step between the transcript and the message.
+
+One button does both jobs, because the right-hand column is 62dp wide and there is nowhere
+for a separate stop control. While recording, the button becomes **■** and the input box
+reads `Recording… press ■ to stop.` The green SEND key stops it as well, since that is the
+one key that always reaches the app. A recording stops itself after **five minutes**.
+
+The first press asks for `RECORD_AUDIO`. That dialog is touch-shaped but the D-pad drives it.
+
+While the transcription is in flight a row appears in the transcript reading **You /
+Transcribing…**, rather than only the button changing: a CPU transcription has a fixed cost
+of roughly twenty seconds before it has read a single frame, which is long enough that a
+silent screen would look like a hang. Silence, or speech the model can make nothing of,
+reports `No speech was recognised` and sends nothing instead of an empty message.
+
+If the user opens another chat while that is in flight, the words are filed under the chat
+that recorded them, rather than being sent into whichever transcript happens to be open.
+
+### The endpoint
+
+The shape this was built against is
+[faster-whisper-fastapi](https://github.com/mogeldev/faster-whisper-setup): a
+`multipart/form-data` POST with the audio in an `audio` field, the key in `X-API-Key` with
+**no scheme in front of it**, and `{"status":"ok","response":"…"}` coming back. A plain
+`{"text":"…"}` is accepted too, for services that follow the more common shape.
+
+| Field | Default | Notes |
+| --- | --- | --- |
+| `transcribe.baseUrl` | unset | Blank switches voice input off, and the mic says so |
+| `transcribe.apiKey` | `""` | Optional - a box on the LAN usually has none |
+| `transcribe.path` | `/v2/transcribe` | May be an absolute URL |
+| `transcribe.header` | `X-API-Key` | Not OpenAI's `Authorization` |
+| `transcribe.scheme` | `""` | Blank sends the bare key, which this API wants |
+| `transcribe.field` | `audio` | The multipart form field the file is sent as |
+| `transcribe.timeoutSeconds` | `300` | 5-1800. Deliberately not `timeoutSeconds` |
+
+It is a nested object and takes the same rules as the rest of the config: partial is fine, an
+explicit `null` clears one field, and `"transcribe": null` switches voice input off
+altogether. `config.voice.example.json` is a complete example.
+
+`transcribe.timeoutSeconds` is separate from `timeoutSeconds` on purpose. Transcription on a
+CPU box costs about **23 seconds of fixed overhead** before it looks at the audio, then
+roughly **0.4 seconds per second of speech**, so the chat timeout would cut off every
+recording. Expect a minute or more for a long one, and note that the box serialises
+requests: a second waits for the first.
+
+`allowCleartext` covers this endpoint as well as the chat API, which is usually the one that
+needs it - a speech-to-text box on the LAN.
+
+### Why the audio is AAC and not Opus
+
+Opus would be the better format, and it is what the transcription box's own examples use.
+This handset cannot produce it. Android ships an Opus **decoder** and no Opus **encoder**:
+the device lists `OMX.google.opus.decoder` and nothing else for `audio/opus`, and the encoder
+did not reach the platform until API 29 in any case. Bundling one would mean native libraries
+and an ABI constraint, which this app avoids on purpose.
+
+What the hardware can actually produce is AAC-LC, AMR and FLAC. AAC in an MPEG-4 container
+wins: FLAC is lossless and far too large for speech, and AMR-WB is audibly poor. At
+**16 kHz mono, 32 kbps** - ample for speech - five minutes is under 1.5 MB, comfortably
+inside the 25 MB the reverse proxy accepts, and PyAV decodes m4a on the far side, so nothing
+has to be converted.
+
+Recordings are written to the app's cache directory: private to the app, no storage
+permission, and deleted as soon as the upload finishes.
 
 ## The handset
 
@@ -477,15 +563,17 @@ Kaiwa/
 ├── dev.ps1                        # build + install + launch, on emulator or phone
 ├── config.example.json            # DeepSeek default
 ├── config.local.example.json      # local Ollama
+├── config.voice.example.json      # chat plus a transcription endpoint
 └── app/src/main/
-    ├── AndroidManifest.xml        # INTERNET; touchscreen required=false
+    ├── AndroidManifest.xml        # INTERNET + RECORD_AUDIO; no required hardware
     ├── java/com/kaiwa/chat/
-    │   ├── MainActivity.kt        # chat screen; green SEND + focus handling
+    │   ├── MainActivity.kt        # chat screen; green SEND, focus handling, voice
     │   ├── WelcomeActivity.kt     # first run only; import a config, or open Settings
     │   ├── ChatListActivity.kt    # switch, create, delete chats
     │   ├── SettingsActivity.kt    # API config; green SEND = Test connection
     │   ├── ConfigImporter.kt      # validates and applies the imported config
-    │   ├── ApiClient.kt           # HttpURLConnection + org.json
+    │   ├── ApiClient.kt           # chat + transcription; HttpURLConnection + org.json
+    │   ├── VoiceRecorder.kt       # MediaRecorder -> AAC in MPEG-4, for voice input
     │   ├── ChatStore.kt           # chats/index.json plus one file per chat
     │   ├── ChatAdapter.kt         # BaseAdapter over the transcript
     │   ├── ChatListAdapter.kt     # BaseAdapter over the chat list

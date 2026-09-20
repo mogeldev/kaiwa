@@ -3,8 +3,10 @@ package com.kaiwa.chat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.io.OutputStream
 import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
@@ -14,14 +16,18 @@ import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
 /**
- * Minimal client for any OpenAI-compatible API (DeepSeek by default).
+ * Minimal client for any OpenAI-compatible API (DeepSeek by default), plus the
+ * speech-to-text endpoint that voice input posts to.
  *
  * Built on HttpURLConnection + org.json deliberately: both ship with Android, so the
  * app carries no networking or JSON dependency at all. On a Snapdragon 210 with 1 GB
  * of RAM that is worth more than the convenience of Retrofit/OkHttp.
  *
  * Everything that varies between providers comes from [Prefs]: the auth header and
- * scheme, the request paths, extra headers/query/body fields, and the read timeout.
+ * scheme, the request paths, extra headers/query/body fields, and the timeouts. The
+ * transcription endpoint carries its own copy of all of it, because it is a different
+ * service - a self-hosted whisper box, not the chat provider - with its own key and a
+ * read timeout measured in minutes rather than seconds.
  *
  * All calls block; callers must run them off the main thread.
  */
@@ -33,13 +39,35 @@ object ApiClient {
     }
 
     private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val JSON_CONTENT_TYPE = "application/json; charset=utf-8"
+    private const val AUDIO_CONTENT_TYPE = "audio/mp4"
+    private const val EMPTY_OBJECT = "{}"
+    private const val CRLF = "\r\n"
+
+    /** How one endpoint authenticates. The transcription box uses its own header. */
+    private data class Auth(val header: String, val scheme: String, val key: String)
+
+    /**
+     * A request body, as a length plus the code that writes it.
+     *
+     * The length is what matters: it lets HttpURLConnection stream the body with
+     * setFixedLengthStreamingMode() instead of buffering a whole recording in the
+     * heap. On a 1 GB device a five-minute voice note is worth not copying twice.
+     */
+    private class Body(
+        val length: Int,
+        val contentType: String,
+        val write: (OutputStream) -> Unit
+    )
 
     /** POST to the configured chat path. */
     fun send(prefs: Prefs, history: List<Message>): Result {
         val endpoint = buildEndpoint(prefs, prefs.chatPath)
-        return request(prefs, "POST", endpoint, buildBody(prefs, history)) { raw ->
-            Result.Success(extractContent(raw))
-        }
+        val json = buildBody(prefs, history).toByteArray(Charsets.UTF_8)
+        return request(
+            prefs, "POST", endpoint,
+            Body(json.size, JSON_CONTENT_TYPE) { it.write(json) }
+        ) { raw -> Result.Success(extractContent(raw)) }
     }
 
     /** GET the configured models path - doubles as a connectivity and credential check. */
@@ -51,16 +79,81 @@ object ApiClient {
     }
 
     /**
-     * Joins the base URL and a path, then appends any configured query parameters.
-     * A path may be absolute, which is how an endpoint that happens to live somewhere
-     * else entirely can be reached.
+     * Uploads a recorded voice note and returns the transcribed text.
+     *
+     * A different service from the chat API, and a different shape: the audio goes up
+     * as multipart/form-data, the key travels in its own header (`X-API-Key` for
+     * faster-whisper-fastapi, with no scheme in front of it), and the reply is
+     * `{"status":"ok","response":"..."}` rather than an OpenAI choices array.
+     *
+     * The read timeout comes from [Prefs.transcribeTimeoutSeconds], not the chat
+     * timeout: this box spends about 23 seconds on a request before it has even
+     * looked at the audio, so 90 seconds would cut off every recording.
      */
-    private fun buildEndpoint(prefs: Prefs, path: String): String {
-        val absolute = path.startsWith("http://") || path.startsWith("https://")
-        val target =
-            if (absolute) path else prefs.baseUrl.trimEnd('/') + "/" + path.trimStart('/')
+    fun transcribe(prefs: Prefs, audio: File): Result {
+        val endpoint = buildEndpoint(
+            prefs = prefs,
+            path = prefs.transcribePath,
+            base = prefs.transcribeBaseUrl,
+            // The configured query parameters belong to the chat API (Azure's
+            // api-version, say). The transcription box is a different service and
+            // would be sent parameters it never asked for.
+            withQuery = false
+        )
+        if (endpoint.isBlank()) {
+            return Result.Failure("No transcription endpoint is configured.")
+        }
 
-        val query = parseObject(prefs.extraQuery)
+        val boundary = "----KaiwaBoundary${System.currentTimeMillis()}"
+        val head = buildString {
+            append("--").append(boundary).append(CRLF)
+            append("Content-Disposition: form-data; name=\"")
+                .append(prefs.transcribeField)
+                .append("\"; filename=\"")
+                .append(audio.name)
+                .append('"').append(CRLF)
+            append("Content-Type: ").append(AUDIO_CONTENT_TYPE).append(CRLF)
+            append(CRLF)
+        }.toByteArray(Charsets.UTF_8)
+        val tail = "$CRLF--$boundary--$CRLF".toByteArray(Charsets.UTF_8)
+        val length = head.size + audio.length().toInt() + tail.size
+
+        return request(
+            prefs = prefs,
+            method = "POST",
+            endpoint = endpoint,
+            body = Body(length, "multipart/form-data; boundary=$boundary") { out ->
+                out.write(head)
+                audio.inputStream().use { it.copyTo(out) }
+                out.write(tail)
+            },
+            auth = Auth(prefs.transcribeHeader, prefs.transcribeScheme, prefs.transcribeApiKey),
+            // Headers configured for the chat provider must not ride along here.
+            extraHeaders = EMPTY_OBJECT,
+            readTimeoutSeconds = prefs.transcribeTimeoutSeconds
+        ) { raw -> Result.Success(extractTranscript(raw)) }
+    }
+
+    /**
+     * Joins a base URL and a path, then appends the configured query parameters.
+     *
+     * A path may be absolute, which is how an endpoint that happens to live somewhere
+     * else entirely can be reached. An empty base with a relative path means the
+     * endpoint is simply not configured, and comes back as an empty string.
+     */
+    private fun buildEndpoint(
+        prefs: Prefs,
+        path: String,
+        base: String = prefs.baseUrl,
+        withQuery: Boolean = true
+    ): String {
+        val absolute = path.startsWith("http://") || path.startsWith("https://")
+        if (!absolute && base.isBlank()) return ""
+
+        val target =
+            if (absolute) path else base.trimEnd('/') + "/" + path.trimStart('/')
+
+        val query = if (withQuery) parseObject(prefs.extraQuery) else JSONObject()
         if (query.length() == 0) return target
 
         val encoded = query.keys().asSequence()
@@ -70,11 +163,14 @@ object ApiClient {
         return target + (if (target.contains('?')) "&" else "?") + encoded
     }
 
-    private inline fun request(
+    private fun request(
         prefs: Prefs,
         method: String,
         endpoint: String,
-        body: String?,
+        body: Body?,
+        auth: Auth = Auth(prefs.authHeader, prefs.authScheme, prefs.apiKey),
+        extraHeaders: String = prefs.extraHeaders,
+        readTimeoutSeconds: Int = prefs.timeoutSeconds,
         onSuccess: (String) -> Result
     ): Result {
         // Cleartext policy is compiled into the APK and cannot be changed at runtime, so
@@ -91,32 +187,32 @@ object ApiClient {
             conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
                 connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = prefs.timeoutSeconds.coerceIn(5, 600) * 1000
+                readTimeout = readTimeoutSeconds.coerceIn(5, 1800) * 1000
 
                 // A blank key is normal for a local server; send no auth header at all.
-                val key = prefs.apiKey
-                if (key.isNotBlank() && prefs.authHeader.isNotBlank()) {
-                    val scheme = prefs.authScheme
+                if (auth.key.isNotBlank() && auth.header.isNotBlank()) {
+                    val scheme = auth.scheme
                     setRequestProperty(
-                        prefs.authHeader,
-                        if (scheme.isBlank()) key else "$scheme $key"
+                        auth.header,
+                        if (scheme.isBlank()) auth.key else "$scheme ${auth.key}"
                     )
                 }
 
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "Kaiwa/1.0 (Android)")
 
-                val headers = parseObject(prefs.extraHeaders)
+                val headers = parseObject(extraHeaders)
                 headers.keys().forEach { name -> setRequestProperty(name, headers.optString(name)) }
 
                 if (body != null) {
                     doOutput = true
-                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Content-Type", body.contentType)
+                    setFixedLengthStreamingMode(body.length)
                 }
             }
 
             if (body != null) {
-                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                conn.outputStream.use { body.write(it) }
             }
 
             val code = conn.responseCode
@@ -186,6 +282,19 @@ object ApiClient {
         return content.ifBlank { "(the model returned an empty message)" }
     }
 
+    /**
+     * faster-whisper-fastapi answers `{"status":"ok","response":" Hello, this is a
+     * test."}` - the leading space is theirs, hence the trim. A blank result is
+     * returned as-is rather than papered over, because "the recording held no speech"
+     * is something the caller has to decide what to do about. `text` is accepted too,
+     * for other speech-to-text services.
+     */
+    private fun extractTranscript(raw: String): String {
+        val json = JSONObject(raw)
+        val text = json.optString("response").ifBlank { json.optString("text") }
+        return text.trim()
+    }
+
     private fun summariseModels(raw: String): String {
         val data = JSONObject(raw).optJSONArray("data") ?: return "Connected, but no model list was returned."
         val names = (0 until data.length())
@@ -195,17 +304,24 @@ object ApiClient {
     }
 
     private fun describeHttpError(code: Int, raw: String): String {
-        val detail = try {
-            JSONObject(raw).optJSONObject("error")?.optString("message").orEmpty()
+        // Services name the human-readable reason differently: OpenAI-compatible APIs
+        // use error.message, FastAPI uses detail, and faster-whisper-fastapi answers
+        // errors with {"status":"error","response":"transcription failed"}.
+        val json = try {
+            JSONObject(raw)
         } catch (e: Exception) {
-            ""
+            null
         }
+        val detail = json?.optJSONObject("error")?.optString("message").orEmpty()
+            .ifBlank { json?.optString("detail").orEmpty() }
+            .ifBlank { json?.optString("response").orEmpty() }
 
         val hint = when (code) {
             401 -> "Check your API key."
             402 -> "This account has insufficient balance."
             403 -> "This key is not allowed to do that."
             404 -> "Endpoint not found - check the Base URL and paths."
+            413 -> "The upload was too large for the server to accept."
             429 -> "Rate limited or out of quota. Try again shortly."
             in 500..599 -> "The server had a problem. Try again."
             else -> ""
@@ -222,7 +338,8 @@ object ApiClient {
         is UnknownHostException ->
             "Can't resolve that server address. Check the Base URL and your connection."
         is SocketTimeoutException ->
-            "The request timed out. Raise timeoutSeconds if the model is slow to start."
+            "The request timed out. Raise it in the config: timeoutSeconds for chat, " +
+                "transcribeTimeoutSeconds for voice."
         is ConnectException ->
             "Couldn't connect. If a permission prompt appeared, allow network access and retry."
         is SSLException ->

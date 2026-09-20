@@ -1,0 +1,19 @@
+{
+  "version": 1,
+
+  "baseUrl": "https://api.deepseek.com",
+  "model": "deepseek-chat",
+  "apiKey": "sk-REPLACE-ME",
+
+  "systemPrompt": "You are Kaiwa, a helpful assistant on a very small phone screen. Reply in plain text, keep answers short and direct.",
+
+  "transcribe": {
+    "baseUrl": "https://whisper.example.com",
+    "apiKey": "REPLACE-WITH-THE-X-API-KEY",
+    "path": "/v2/transcribe",
+    "header": "X-API-Key",
+    "scheme": "",
+    "field": "audio",
+    "timeoutSeconds": 300
+  }
+}

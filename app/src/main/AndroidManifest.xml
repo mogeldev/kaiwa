@@ -3,9 +3,21 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Voice input. Dangerous permission, so it is asked for the first time the mic is pressed. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- The KYOCERA NP902KC has no touchscreen; the app must still install there. -->
     <uses-feature
         android:name="android.hardware.touchscreen"
+        android:required="false" />
+
+    <!--
+        RECORD_AUDIO would otherwise imply that a microphone is a hard requirement.
+        Voice input is one feature of the app rather than the point of it, so the app
+        still installs on hardware without one - the mic reports the problem instead.
+    -->
+    <uses-feature
+        android:name="android.hardware.microphone"
         android:required="false" />
 
     <!--

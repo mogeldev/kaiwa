@@ -30,8 +30,21 @@
     <string name="chat_deleted">Chat deleted.</string>
     <string name="scroll_up">\u25B2</string>
     <string name="scroll_down">\u25BC</string>
+    <!--
+        Voice input. The labels are symbols for the same reason as the rest: the
+        right-hand column is 62dp wide. The stop glyph is a geometric shape (U+25A0)
+        rather than a media-control emoji, because the geometric shapes are the ones
+        already proven to render on this handset.
+    -->
     <string name="mic">\uD83C\uDFA4</string>
-    <string name="mic_unavailable">Voice input is not implemented yet.</string>
+    <string name="mic_stop">\u25A0</string>
+    <string name="transcribing">Transcribing\u2026</string>
+    <string name="hint_recording">Recording\u2026 press \u25A0 to stop.</string>
+    <string name="mic_denied">Voice input needs microphone access.</string>
+    <string name="mic_not_configured">Voice input is not set up. Add a \"transcribe\" section to your config file.</string>
+    <string name="mic_failed">Could not start recording:\n%1$s</string>
+    <string name="mic_nothing_recorded">Nothing was recorded.</string>
+    <string name="mic_nothing_transcribed">No speech was recognised. Try again.</string>
     <string name="import_config">Import config\u2026</string>
     <string name="reimport_config">Re-import last file</string>
     <string name="import_cancelled">Import cancelled.</string>

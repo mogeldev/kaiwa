@@ -24,6 +24,9 @@ import java.io.InputStream
  *  - **Validation happens before the first write.** A file that is malformed or has an
  *    out-of-range value changes nothing at all, rather than leaving a half-applied
  *    configuration behind.
+ *
+ * Voice input hangs off a nested `transcribe` object, because it is a different
+ * service from the chat provider and needs its own URL, key and auth header.
  */
 object ConfigImporter {
 
@@ -174,6 +177,13 @@ object ConfigImporter {
         val maxTokens: String,
         val timeoutSeconds: Int,
         val allowCleartext: Boolean,
+        val transcribeBaseUrl: String,
+        val transcribeApiKey: String,
+        val transcribePath: String,
+        val transcribeHeader: String,
+        val transcribeScheme: String,
+        val transcribeField: String,
+        val transcribeTimeoutSeconds: Int,
         val applied: List<String>
     ) {
         fun applyTo(prefs: Prefs) {
@@ -192,6 +202,13 @@ object ConfigImporter {
             prefs.maxTokens = maxTokens
             prefs.timeoutSeconds = timeoutSeconds
             prefs.allowCleartext = allowCleartext
+            prefs.transcribeBaseUrl = transcribeBaseUrl
+            prefs.transcribeApiKey = transcribeApiKey
+            prefs.transcribePath = transcribePath
+            prefs.transcribeHeader = transcribeHeader
+            prefs.transcribeScheme = transcribeScheme
+            prefs.transcribeField = transcribeField
+            prefs.transcribeTimeoutSeconds = transcribeTimeoutSeconds
         }
 
         fun summary(source: String): String {
@@ -201,6 +218,13 @@ object ConfigImporter {
                 append("Model: ").append(model).append('\n')
                 append("Server: ").append(host).append('\n')
                 append("API key: ").append(if (apiKey.isBlank()) "not set" else "set").append('\n')
+                append("Voice: ").append(
+                    if (transcribeBaseUrl.isBlank()) {
+                        "not configured"
+                    } else {
+                        transcribeBaseUrl.substringAfter("://").substringBefore('/')
+                    }
+                ).append('\n')
                 if (allowCleartext) append("Plain http:// allowed").append('\n')
                 append("Applied: ").append(applied.joinToString(", "))
             }
@@ -321,6 +345,83 @@ object ConfigImporter {
             prefs.timeoutSeconds
         }
 
+        // ---- voice input ----
+        // Its own nested object, because it is its own service. A partial object is
+        // fine, an explicit null clears a single field, and "transcribe": null switches
+        // voice input off altogether.
+        var transcribeBaseUrl = prefs.transcribeBaseUrl
+        var transcribeApiKey = prefs.transcribeApiKey
+        var transcribePath = prefs.transcribePath
+        var transcribeHeader = prefs.transcribeHeader
+        var transcribeScheme = prefs.transcribeScheme
+        var transcribeField = prefs.transcribeField
+        var transcribeTimeoutSeconds = prefs.transcribeTimeoutSeconds
+
+        if (root.has("transcribe")) {
+            val block = root.optJSONObject("transcribe")
+            when {
+                isUnset(root, "transcribe") -> {
+                    // Off: no endpoint and no key left behind.
+                    transcribeBaseUrl = ""
+                    transcribeApiKey = ""
+                    applied += "transcribe"
+                }
+                block == null -> throw Invalid(
+                    "\"transcribe\" must be a JSON object holding the transcription " +
+                        "endpoint's settings."
+                )
+                else -> {
+                    applied += "transcribe"
+
+                    // Absent keeps the current value; null or "" clears the field, and
+                    // for "scheme" and "header" an empty string is meaningful.
+                    fun sub(name: String, current: String): String = when {
+                        !block.has(name) -> current
+                        block.opt(name) === JSONObject.NULL -> ""
+                        else -> block.optString(name).trim()
+                    }
+
+                    transcribeBaseUrl = sub("baseUrl", transcribeBaseUrl).trimEnd('/')
+                    transcribeApiKey = sub("apiKey", transcribeApiKey)
+                    transcribePath = sub("path", transcribePath)
+                    transcribeHeader = sub("header", transcribeHeader)
+                    transcribeScheme = sub("scheme", transcribeScheme)
+                    transcribeField = sub("field", transcribeField)
+
+                    if (block.has("timeoutSeconds")) {
+                        val value = block.optInt("timeoutSeconds", -1)
+                        if (value < 5 || value > 1800) {
+                            throw Invalid(
+                                "\"transcribe.timeoutSeconds\" must be a whole number " +
+                                    "between 5 and 1800."
+                            )
+                        }
+                        transcribeTimeoutSeconds = value
+                    }
+                }
+            }
+
+            if (transcribeBaseUrl.isNotBlank() &&
+                !transcribeBaseUrl.startsWith("http://") &&
+                !transcribeBaseUrl.startsWith("https://")
+            ) {
+                throw Invalid("\"transcribe.baseUrl\" must start with http:// or https://.")
+            }
+            if (transcribeBaseUrl.startsWith("http://") && !allowCleartext) {
+                throw Invalid(
+                    "transcribe.baseUrl is plain http://, but \"allowCleartext\" is not " +
+                        "true.\n\nAdd \"allowCleartext\": true to confirm the endpoint is " +
+                        "yours."
+                )
+            }
+            if (transcribePath.isBlank()) {
+                throw Invalid("\"transcribe.path\" cannot be blank.")
+            }
+            if (transcribeField.isBlank()) {
+                throw Invalid("\"transcribe.field\" cannot be blank.")
+            }
+        }
+
         return Plan(
             baseUrl = baseUrl,
             model = model,
@@ -337,6 +438,13 @@ object ConfigImporter {
             maxTokens = maxTokens,
             timeoutSeconds = timeoutSeconds,
             allowCleartext = allowCleartext,
+            transcribeBaseUrl = transcribeBaseUrl,
+            transcribeApiKey = transcribeApiKey,
+            transcribePath = transcribePath,
+            transcribeHeader = transcribeHeader,
+            transcribeScheme = transcribeScheme,
+            transcribeField = transcribeField,
+            transcribeTimeoutSeconds = transcribeTimeoutSeconds,
             applied = applied
         )
     }
