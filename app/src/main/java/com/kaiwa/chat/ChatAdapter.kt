@@ -120,12 +120,12 @@ class ChatAdapter(private val context: Context) : BaseAdapter() {
         }
     }
 
-    /** "07:52", and for a reply with usage "07:52 · 412→96". */
+    /** "07:52", and for a reply with usage "07:52 · 586↑2↓". */
     private fun stampFor(message: Message): String {
         val parts = mutableListOf<String>()
         if (message.time > 0) parts += clock(message.time)
         if (message.tokensIn > 0 || message.tokensOut > 0) {
-            parts += compact(message.tokensIn) + "\u2192" + compact(message.tokensOut)
+            parts += compact(message.tokensIn) + "\u2191" + compact(message.tokensOut) + "\u2193"
         }
         return parts.joinToString(" \u00B7 ")
     }

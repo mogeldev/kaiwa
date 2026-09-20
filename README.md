@@ -69,10 +69,10 @@ bubble is a `TextView` rather than a container because `maxWidth` - the thing th
 long reply filling the screen - is a `TextView` attribute.
 
 Each bubble ends with a smaller, muted stamp: the time it was sent, and for a reply what the
-turn cost as `in→out` tokens. It is a span on the end of the same string rather than a line
-beneath the bubble, because a line of its own costs about 14dp on every message - and on a
-two-word message that is nearly half the bubble again. Times and counts are written to the
-chat file with everything else, so they survive a restart; a chat saved before they existed
+turn cost as `586↑2↓` - tokens in, then out. It is a span on the end of the same string rather
+than a line beneath the bubble, because a line of its own costs about 14dp on every message -
+and on a two-word message that is nearly half the bubble again. Times and counts are written to
+the chat file with everything else, so they survive a restart; a chat saved before they existed
 simply shows none, rather than a wrong one.
 
 Blue does two jobs and no more: the user's own bubbles, and showing where the D-pad is.
