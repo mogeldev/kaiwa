@@ -36,6 +36,8 @@ android {
 
     buildFeatures {
         viewBinding = true
+        // For BuildConfig.VERSION_NAME: the About section reads it rather than repeating it.
+        buildConfig = true
     }
 }
 

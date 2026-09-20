@@ -83,4 +83,11 @@
     <string name="label_model">Model</string>
     <string name="hint_model">deepseek-chat</string>
     <string name="label_system_prompt">System prompt</string>
+
+    <!--
+        About. The version is filled in from the build rather than typed here, so the one
+        thing on this screen that can go stale cannot.
+    -->
+    <string name="label_about">About</string>
+    <string name="about_text">Kaiwa %1$s\nA small chat client for a keypad phone.</string>
 </resources>

@@ -33,6 +33,7 @@ class SettingsActivity : AppCompatActivity() {
         binding.editBaseUrl.setText(prefs.baseUrl)
         binding.editModel.setText(prefs.model)
         binding.editSystemPrompt.setText(prefs.systemPrompt)
+        binding.textAbout.text = getString(R.string.about_text, BuildConfig.VERSION_NAME)
 
         binding.buttonBack.setOnClickListener { finish() }
         binding.buttonTest.setOnClickListener { testConnection() }

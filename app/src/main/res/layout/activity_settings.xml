@@ -50,8 +50,8 @@
             android:orientation="vertical"
             android:paddingLeft="18dp"
             android:paddingRight="18dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="12dp">
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp">
 
             <TextView
                 style="@style/Kaiwa.FieldLabel"
@@ -104,7 +104,7 @@
             <Button
                 android:id="@+id/buttonTest"
                 style="@style/Kaiwa.Button"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="10dp"
                 android:text="@string/action_test" />
 
             <Button
@@ -122,6 +122,22 @@
                 android:textColor="@color/text_muted"
                 android:textSize="13sp"
                 android:visibility="gone" />
+
+            <!--
+                About, at the foot of the form. Its text is one string with the version
+                substituted in, so it is always one click of the gradle away from correct.
+            -->
+            <TextView
+                style="@style/Kaiwa.FieldLabel"
+                android:text="@string/label_about" />
+
+            <TextView
+                android:id="@+id/textAbout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingMultiplier="1.15"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
 
         </LinearLayout>
     </ScrollView>

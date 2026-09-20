@@ -616,15 +616,21 @@ reachable by focus alone. It did not fit at first - the form came to about 557dp
 511dp under the header, and Save hung off the bottom. The paragraph that used to open the
 screen went first: "The green Send key tests the connection. Changes are saved when you
 leave." told the user nothing they could not find out by pressing the green key, and it cost
-37dp of a form that did not fit. The two buttons also moved up against the last field. Save
-now ends 54dp above the bottom of the screen, the captions sit at 12dp and 5dp, and all four
-fields are still 44dp tall.
+37dp of a form that did not fit.
+
+**About** is the last thing on the screen: the version and a line saying what the app is. It
+is why the captions sit at 10dp and 3dp rather than 12dp and 5dp - it and its caption had to
+fit under the two buttons, and that 16dp was the room they took. The version comes from
+`BuildConfig.VERSION_NAME` rather than from a string, so the one line on this screen that
+could go stale will not. All four fields are still 44dp tall.
 
 The test result is the one thing that cannot be made to fit, since its length is whatever the
 server sends. It scrolls itself into view when it appears - by the smallest amount that
 uncovers it, or to its own first line if the list of models is taller than the screen, since
-the answer is at the top of it. It stays a plain `TextView` rather than something focusable:
-a result line you can focus is a form field in everything but intent.
+the answer is at the top of it. About is what pays for that: it goes off the bottom while a
+result is on screen, which is the right way round, since only one of the two is news. The
+result stays a plain `TextView` rather than something focusable: a result line you can focus
+is a form field in everything but intent.
 
 Leaving is the Back button in the header, and there is nothing to lose by pressing it:
 `onPause` saves the fields, so Back, Save and the system Back all do the same thing.
