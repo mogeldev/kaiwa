@@ -12,6 +12,11 @@ import android.widget.TextView
  *
  * A plain BaseAdapter over a ListView rather than RecyclerView: on a 1 GB device the
  * built-in widget is lighter and has zero extra dependencies.
+ *
+ * The row tint says who is speaking - green for the user, plain white for Kaiwa, which
+ * is why the assistant's replies read as text on the page rather than as blocks. The
+ * speaker label is small and quiet in the layout; this class only picks the tint and
+ * the text colour.
  */
 class ChatAdapter(private val context: Context) : BaseAdapter() {
 
@@ -37,26 +42,30 @@ class ChatAdapter(private val context: Context) : BaseAdapter() {
 
         when {
             message.pending -> {
-                // A pending row is either the assistant thinking or a voice note
-                // still being transcribed, so the role decides which it is.
+                // A pending row is either the assistant thinking or a voice note still
+                // being transcribed, so the role decides which it is.
                 who.text = context.getString(
                     if (message.isUser) R.string.speaker_you else R.string.speaker_kaiwa
                 )
                 body.text = context.getString(
                     if (message.isUser) R.string.transcribing else R.string.thinking
                 )
+                body.setTextColor(context.getColor(R.color.text_muted))
             }
             message.isError -> {
                 who.text = context.getString(R.string.speaker_error)
                 body.text = message.content
+                body.setTextColor(context.getColor(R.color.text_error))
             }
             message.isUser -> {
                 who.text = context.getString(R.string.speaker_you)
                 body.text = message.content
+                body.setTextColor(context.getColor(R.color.text_primary))
             }
             else -> {
                 who.text = context.getString(R.string.speaker_kaiwa)
                 body.text = message.content
+                body.setTextColor(context.getColor(R.color.text_primary))
             }
         }
 

@@ -6,7 +6,9 @@
     android:orientation="horizontal">
 
     <!--
-        Left column: the transcript with the input box beneath it.
+        Left column: the transcript with the message box beneath it. There is no divider
+        between them any more - the box is a filled rounded field with space around it,
+        which separates the two without drawing a line across the screen.
     -->
     <LinearLayout
         android:layout_width="0dp"
@@ -40,31 +42,34 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
-                android:padding="12dp"
+                android:padding="28dp"
                 android:text="@string/empty_state"
+                android:textColor="@color/text_muted"
                 android:textSize="13sp"
                 android:visibility="gone" />
         </FrameLayout>
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/divider" />
 
         <EditText
             android:id="@+id/editInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="6dp"
-            android:layout_marginRight="2dp"
-            android:layout_marginTop="2dp"
+            android:layout_marginLeft="8dp"
+            android:layout_marginRight="6dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_input"
+            android:gravity="center_vertical"
             android:hint="@string/hint_input"
             android:imeOptions="actionSend"
             android:inputType="textShortMessage"
             android:maxLength="4000"
-            android:minHeight="0dp"
-            android:paddingTop="3dp"
-            android:paddingBottom="3dp"
+            android:minHeight="@dimen/control_height"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
+            android:textColor="@color/text_primary"
+            android:textColorHint="@color/text_hint"
             android:textSize="14sp">
 
             <requestFocus />
@@ -73,14 +78,12 @@
 
     <!--
         Right column: every control, grouped at the bottom where the D-pad reaches it,
-        with the free space left above.
+        with the free space left above. They share the Kaiwa.Control style, so the
+        heights, margins and amber focus state live in one place.
 
-        minWidth is 0 because the platform default of 88dp would force this column far
-        wider than the screen can spare. The minHeights are floors rather than sizes: a
-        button ends up about 38dp tall because of its own background padding, which is
-        already close to what these ask for, so they mostly stop it growing. Send has no
-        margin, so it fills the column and lines its bottom up with the message box
-        beside it.
+        This column is the reason the transcript is not full width. It costs that width
+        on every line, and buys a scroll control and a microphone that the keypad can
+        reach without leaving the message box.
     -->
     <LinearLayout
         android:layout_width="@dimen/side_bar_width"
@@ -94,50 +97,22 @@
 
         <Button
             android:id="@+id/buttonScrollUp"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:minHeight="34dp"
-            android:paddingLeft="2dp"
-            android:paddingRight="2dp"
-            android:text="@string/scroll_up"
-            android:textAllCaps="false"
-            android:textSize="13sp" />
+            style="@style/Kaiwa.Control"
+            android:text="@string/scroll_up" />
 
         <Button
             android:id="@+id/buttonScrollDown"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:minHeight="34dp"
-            android:paddingLeft="2dp"
-            android:paddingRight="2dp"
-            android:text="@string/scroll_down"
-            android:textAllCaps="false"
-            android:textSize="13sp" />
+            style="@style/Kaiwa.Control"
+            android:text="@string/scroll_down" />
 
         <Button
             android:id="@+id/buttonMic"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:minHeight="34dp"
-            android:paddingLeft="2dp"
-            android:paddingRight="2dp"
-            android:text="@string/mic"
-            android:textAllCaps="false"
-            android:textSize="12sp" />
+            style="@style/Kaiwa.Control"
+            android:text="@string/mic" />
 
         <Button
             android:id="@+id/buttonSend"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:minHeight="30dp"
-            android:paddingLeft="2dp"
-            android:paddingRight="2dp"
-            android:text="@string/action_send"
-            android:textAllCaps="false"
-            android:textSize="12sp" />
+            style="@style/Kaiwa.Control.Send"
+            android:text="@string/action_send" />
     </LinearLayout>
 </LinearLayout>

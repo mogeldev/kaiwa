@@ -1,21 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        The header, deliberately shorter than the platform's 56dp, and then shorter again.
-
-        On a 569dp-tall screen the stock bar is a lot of empty green for one word, and
-        every dp given back is a line of transcript. The floor is the 20sp title's line
-        height: asked for 24dp the bar did render at 24dp, but the "Kaiwa" descenders were
-        clipped, so 32dp is as far as this goes without also shrinking the title.
+        The header. Close to the floor: asked for 24dp the bar does render at 24dp, so
+        actionBarSize has full control, but the title's descenders were clipped. The
+        title is 16sp rather than the platform's 20sp, which is what lets this be 28dp
+        instead of 32dp.
     -->
-    <dimen name="action_bar_height">32dp</dimen>
+    <dimen name="action_bar_height">28dp</dimen>
 
     <!--
         The right-hand column, which holds two scroll arrows, the microphone and Send.
 
         Everything in it is a single glyph, so the width is set by the widest one plus
-        padding rather than by a label, and every dp given back here is a dp of
-        transcript. 44dp still clears the microphone emoji with room either side.
+        padding rather than by a label, and every dp given back is a dp of transcript.
     -->
     <dimen name="side_bar_width">44dp</dimen>
+
+    <!-- One height for every control in that column, so the stack reads as a set. -->
+    <dimen name="control_height">34dp</dimen>
+
+    <!-- Shared by the controls and the message box, so the screen has one corner. -->
+    <dimen name="corner_radius">8dp</dimen>
 </resources>

@@ -1,17 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#1F5C3A</color>
-    <color name="primary_dark">#12402A</color>
+    <!--
+        One green, one amber, and a few very light neutrals.
+
+        The screen stays mostly white so the text carries it, and the green is only ever
+        a tint rather than a block of colour. Amber is reserved for a single job: showing
+        where the D-pad currently is, which is the only feedback this device can give.
+    -->
+    <color name="primary">#1C6B47</color>
+    <color name="primary_dark">#10482F</color>
     <color name="accent">#FFB74D</color>
 
+    <!-- Surfaces -->
     <color name="kaiwa_bg">#FFFFFF</color>
-    <color name="user_bg">#E8F1EA</color>
-    <color name="error_bg">#FDE7E7</color>
-    <color name="divider">#DDDDDD</color>
+    <color name="user_bg">#EFF5F1</color>
+    <color name="error_bg">#FDECEC</color>
+    <color name="divider">#ECEFED</color>
+
+    <!-- Text -->
+    <color name="text_primary">#1A1D1C</color>
+    <color name="text_secondary">#565E5A</color>
+    <color name="text_muted">#8B938F</color>
+    <color name="text_hint">#A9B0AC</color>
+    <color name="text_error">#A6342B</color>
+
+    <!-- Controls: a quiet neutral chip that turns amber when it has focus. -->
+    <color name="control_bg">#F3F5F4</color>
+    <color name="control_border">#E1E5E3</color>
+    <color name="control_glyph_default">#2B3330</color>
+    <color name="control_focused">#FFB74D</color>
+    <color name="control_focused_border">#DE9A33</color>
+    <color name="control_focused_glyph">#1F1808</color>
+    <color name="send_bg">#1C6B47</color>
+    <color name="send_glyph_default">#FFFFFF</color>
+    <color name="control_bg_disabled">#F8F9F8</color>
+    <color name="control_glyph_disabled">#C6CCC9</color>
+    <color name="send_bg_disabled">#AAC7B8</color>
+    <color name="send_glyph_disabled">#ECF3EF</color>
 
     <!--
-        The keypad navigation highlight. Semi-transparent on purpose: the transcript
-        draws it over the top of its tinted rows, so it has to let text show through.
+        The keypad navigation highlight in the chat list. Semi-transparent on purpose:
+        it is drawn over the tinted rows, so the text has to show through it.
     -->
-    <color name="list_selector">#80FFB74D</color>
+    <color name="list_selector">#66FFB74D</color>
 </resources>

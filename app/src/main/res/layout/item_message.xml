@@ -1,23 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    One message. The rows are full width rather than bubbles: at 276dp of transcript the
+    side insets a bubble needs cost more than they are worth, and Kaiwa's replies are
+    long. The speaker label is carried small and quiet above the text, and the tint
+    behind the row says who is talking.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="10dp">
+    android:paddingLeft="14dp"
+    android:paddingRight="14dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp">
 
     <TextView
         android:id="@+id/textWho"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:alpha="0.65"
-        android:textSize="11sp"
-        android:textStyle="bold" />
+        android:letterSpacing="0.08"
+        android:textAllCaps="true"
+        android:textColor="@color/text_muted"
+        android:textSize="10sp" />
 
     <TextView
         android:id="@+id/textBody"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
+        android:lineSpacingMultiplier="1.15"
+        android:textColor="@color/text_primary"
         android:textSize="15sp" />
 
 </LinearLayout>

@@ -11,6 +11,7 @@ import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -221,8 +222,18 @@ class MainActivity : AppCompatActivity() {
                     // the messages. Focus search would otherwise land on the overflow
                     // button at the far right instead of on Chats.
                     KeyEvent.KEYCODE_DPAD_UP -> {
-                        val header = findViewById<View>(R.id.action_chats)
-                        (header ?: binding.buttonScrollUp).requestFocus()
+                        // Straight to Chats, rather than to whatever the framework's
+                        // search finds - which is the microphone, since the buttons sit
+                        // beside the box rather than above it.
+                        //
+                        // requestFocus() is refused when the platform considers the
+                        // screen touch-capable. It is on the emulator, and it is not on
+                        // this handset, so on the emulator this falls back to the
+                        // framework's search rather than leaving the key doing nothing.
+                        val chats = findViewById<View>(R.id.action_chats)
+                        if (chats == null || !chats.requestFocus()) {
+                            binding.editInput.focusSearch(View.FOCUS_UP)?.requestFocus()
+                        }
                         return true
                     }
                     KeyEvent.KEYCODE_DPAD_DOWN -> {
