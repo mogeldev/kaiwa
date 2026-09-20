@@ -32,9 +32,9 @@ constraints rather than squeezed into them afterwards.
 ```
 
 The header moved into the sidebar: the actions that used to be action-bar items live in that
-column - **+** for a new chat, **💬** for the chat list, and **⚙** for the overflow holding
-Settings and the config import. The transcript therefore gets the full height of the screen,
-and the chrome is a band down the side rather than a band across the top.
+column - **+** for a new chat, **💬** for the chat list, and **⚙** for the Settings menu, which
+holds the config import, the API form and About. The transcript therefore gets the full height
+of the screen, and the chrome is a band down the side rather than a band across the top.
 
 The app name is not in that column. It used to run down the top of it, on its side, but the
 launcher already says "Kaiwa" and a name repeated on every screen is not worth 56dp of rail -
@@ -134,7 +134,8 @@ stops one - because the column is narrow and there is nowhere for a second contr
 - [The handset](#the-handset)
 - [Two device quirks that will bite you](#two-device-quirks-that-will-bite-you)
 - [Why keypad handling uses dispatchKeyEvent, not onKeyDown](#why-keypad-handling-uses-dispatchkeyevent-not-onkeydown)
-- [The Settings screen](#the-settings-screen)
+- [The Settings menu](#the-settings-menu)
+- [The API settings screen](#the-api-settings-screen)
 - [The About screen](#the-about-screen)
 - [Entering the API key without typing it](#entering-the-api-key-without-typing-it)
 - [Toolchain](#toolchain)
@@ -215,8 +216,8 @@ That is now fixed at the root rather than worked around - those actions are ordi
 in the sidebar, and a sidebar is a plain focusable column - so the emulator reaches them like
 any other control.
 
-`KEYCODE_MENU` still opens the overflow, and a debug build can still jump straight to the
-other activities, which is quicker than driving the list:
+`KEYCODE_MENU` opens the same Settings menu as the sidebar's gear, and a debug build can still
+jump straight to the other activities, which is quicker than driving the list:
 
 ```powershell
 adb shell input keyevent KEYCODE_MENU
@@ -252,8 +253,8 @@ Importing here goes through exactly the same picker and the same `ConfigImporter
 **⚙ -> Import config…** on the chat screen, and shows the same report.
 
 The screen leaves as soon as `isConfigured` becomes true - after a successful import whose
-report is dismissed, or on returning from Settings with a key typed in. It is not a
-launcher activity and is not exported; `MainActivity` remains the entry point.
+report is dismissed, or on returning from the API settings form with a key typed in. It is not
+a launcher activity and is not exported; `MainActivity` remains the entry point.
 
 An import can succeed and still leave no key (a file that only names a model, or one that
 unsets the key with `null`). Rather than reopening the same screen with no explanation, that
@@ -395,7 +396,7 @@ Two consequences are deliberate:
 - Anything over 256 KB is refused before parsing. A config is a few hundred bytes, so a
   file that size is the wrong one.
 
-Importing never touches the conversation. Imported settings and the Settings screen write
+Importing never touches the conversation. Imported settings and the API settings form write
 to the same preferences, so whichever was changed last wins.
 
 If the config carries an API key, that key now sits wherever you chose to put the file.
@@ -599,7 +600,18 @@ on the device: `onKeyDown` never fired for the keys that matter.
 Those events therefore never reach `Activity.onKeyDown`. `dispatchKeyEvent` runs before
 view dispatch and sees every key. Keep this in mind for anything keypad-related.
 
-## The Settings screen
+## The Settings menu
+
+The gear in the sidebar opens this, and so does the `MENU` key where the hardware has one. It
+is three rows: **Import config…**, **API settings** and **About**.
+
+It used to be a `PopupMenu` anchored to the gear. A popup is the conventional answer and was
+the wrong one here twice over: a popup cannot be driven by focus the way everything else in
+this app is, and it put the config import - the whole point of the app on a keypad - second in
+an overflow. As a screen the rows are ordinary focusable views, so the framework's focus search
+walks them with no key handling at all, and Up from the first row reaches the header's Back.
+
+## The API settings screen
 
 | Field | Default |
 | --- | --- |
@@ -630,7 +642,7 @@ a result line you can focus is a form field in everything but intent.
 Leaving is the Back button in the header, and there is nothing to lose by pressing it:
 `onPause` saves the fields, so Back, Save and the system Back all do the same thing.
 
-The arrows had to be claimed for the screen as well, and `SettingsActivity.dispatchKeyEvent`
+The arrows had to be claimed for the screen as well, and `ApiSettingsActivity.dispatchKeyEvent`
 is where. An `EditText` holds the arrow keys for as long as it can, and these fields swallow
 Up *and* Down even at the end of a single line - so Down never left the first field, and
 nothing below it could be reached with the keypad at all. Both keys now go to the focus
@@ -643,7 +655,7 @@ This screen is the manual route; anything it can set can also be set by
 
 ## The About screen
 
-Reached by the **About** button at the foot of Settings, and shaped like the other submenus:
+Reached from the Settings menu, and shaped like the other submenus:
 the same header with a Back button and a title, then the app's name, its version, and two
 short paragraphs about what it is. It is not in the sidebar because it is not something you
 reach for while chatting, and the sidebar has no room for another glyph.
@@ -694,10 +706,11 @@ Kaiwa/
     ├── AndroidManifest.xml        # INTERNET + RECORD_AUDIO; no required hardware
     ├── java/com/kaiwa/chat/
     │   ├── MainActivity.kt        # chat screen; green SEND, focus handling, voice
-    │   ├── WelcomeActivity.kt     # first run only; import a config, or open Settings
+    │   ├── WelcomeActivity.kt     # first run only; import a config, or open the API form
     │   ├── ChatListActivity.kt    # switch, create, delete chats
-    │   ├── SettingsActivity.kt    # API config; green SEND = Test connection
-    │   ├── AboutActivity.kt       # what this is and which build; reached from Settings
+    │   ├── SettingsActivity.kt    # the ⚙ menu: import config, API settings, about
+    │   ├── ApiSettingsActivity.kt # key, base URL, model, system prompt; green SEND = Test
+    │   ├── AboutActivity.kt       # what this is and which build
     │   ├── ConfigImporter.kt      # validates and applies the imported config
     │   ├── ApiClient.kt           # chat + transcription; HttpURLConnection + org.json
     │   ├── VoiceRecorder.kt       # MediaRecorder -> AAC in MPEG-4, for voice input
@@ -708,10 +721,10 @@ Kaiwa/
     │   └── Prefs.kt
     └── res/
         ├── layout/{activity_main,activity_welcome,activity_chat_list,
-        │           activity_settings,activity_about,item_message,item_chat}.xml
+        │           activity_settings,activity_api_settings,activity_about,
+        │           item_message,item_chat}.xml
         ├── drawable/              # chips, the message box, rows and bubbles, and the
         │                          # launcher icon: the same blue, with a white bubble
         ├── color/                 # glyph state lists, so blue focus flips the ink
-        ├── menu/overflow.xml      # the sidebar's ⚙
         └── values/{strings,colors,themes,dimens}.xml
 ```

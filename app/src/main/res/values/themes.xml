@@ -94,6 +94,23 @@
     </style>
 
     <!--
+        One row of the Settings menu. A plain line carrying the shared row highlight rather
+        than a chip: these are places to go, not things to do, and there are only three.
+    -->
+    <style name="Kaiwa.MenuRow" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">@drawable/bg_row</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingLeft">18dp</item>
+        <item name="android:paddingRight">18dp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+
+    <!--
         The small quiet caption above a form field.
 
         parent="" is deliberate: a dotted style name otherwise implies a parent of
@@ -102,8 +119,8 @@
     <style name="Kaiwa.FieldLabel" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">10dp</item>
-        <item name="android:layout_marginBottom">3dp</item>
+        <item name="android:layout_marginTop">12dp</item>
+        <item name="android:layout_marginBottom">5dp</item>
         <item name="android:letterSpacing">0.08</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:textColor">@color/text_muted</item>

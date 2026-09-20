@@ -7,15 +7,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import com.kaiwa.chat.databinding.ActivityMainBinding
 
@@ -24,9 +21,9 @@ import com.kaiwa.chat.databinding.ActivityMainBinding
  * sidebar down the right-hand edge.
  *
  * The sidebar carries everything the screen can do: a "+" for a new chat, the chat-list
- * symbol, the gear that opens the overflow, and the transcript's own controls below them.
- * The open chat's name lives in the chat list rather than up here, and the app's name is
- * on the launcher.
+ * symbol, the gear that opens the Settings menu, and the transcript's own controls below
+ * them. The open chat's name lives in the chat list rather than up here, and the app's name
+ * is on the launcher.
  *
  * A new install never sees this screen until it is configured - onCreate hands over to
  * [WelcomeActivity] first.
@@ -59,23 +56,6 @@ class MainActivity : AppCompatActivity() {
 
     /** Stops a recording that has run to its limit, so a forgotten one cannot run away. */
     private val autoStop = Runnable { finishRecording() }
-
-    /**
-     * The system file picker. Every MIME type is accepted rather than only
-     * "application/json", because a config named .txt - or saved without an extension -
-     * would otherwise be greyed out and impossible to choose, which is a dead end on a
-     * device with no touchscreen.
-     *
-     * Must be registered during construction, before the activity starts.
-     */
-    private val pickConfig =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) {
-                Toast.makeText(this, R.string.import_cancelled, Toast.LENGTH_SHORT).show()
-            } else {
-                showReport(ConfigImporter.importFromUri(this, uri, prefs))
-            }
-        }
 
     /** Recording needs a dangerous permission, asked for on the first press of the mic. */
     private val requestMic =
@@ -113,8 +93,8 @@ class MainActivity : AppCompatActivity() {
         binding.buttonScrollDown.setOnClickListener { scrollTranscript(1) }
         binding.buttonMic.setOnClickListener { toggleRecording() }
 
-        // The three actions that used to be action-bar items. They are ordinary buttons
-        // now, at the top of the sidebar.
+        // The three actions that used to be action-bar items, now ordinary buttons at the
+        // foot of the sidebar.
         binding.buttonNewChat.setOnClickListener {
             // Straight into a fresh chat, with no detour through the chat list.
             openChat(ChatStore.createChat(this).id)
@@ -122,7 +102,7 @@ class MainActivity : AppCompatActivity() {
         binding.buttonChats.setOnClickListener {
             startActivity(Intent(this, ChatListActivity::class.java))
         }
-        binding.buttonOverflow.setOnClickListener { showOverflow() }
+        binding.buttonOverflow.setOnClickListener { openSettings() }
 
         // Send straight from the keyboard/IME without reaching for the button.
         binding.editInput.setOnEditorActionListener { _, actionId, event ->
@@ -171,28 +151,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The gear in the sidebar. This screen has no action bar, so its overflow is a PopupMenu
-     * anchored to that button rather than the platform's own - which also means the D-pad
-     * can reach it, as it never could an action-bar item.
+     * The gear in the sidebar. It opens the Settings menu - a screen of its own rather than
+     * a popup, since a popup cannot be driven by focus the way the rest of this app can.
      */
-    private fun showOverflow() {
-        val popup = PopupMenu(this, binding.buttonOverflow)
-        popup.menuInflater.inflate(R.menu.overflow, popup.menu)
-        popup.setOnMenuItemClickListener { onOptionsItemSelected(it) }
-        popup.show()
-    }
-
-    /** The overflow's two actions; the sidebar's buttons have their own listeners. */
-    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-        R.id.action_settings -> {
-            startActivity(Intent(this, SettingsActivity::class.java))
-            true
-        }
-        R.id.action_import -> {
-            pickConfig.launch(arrayOf("*/*"))
-            true
-        }
-        else -> super.onOptionsItemSelected(item)
+    private fun openSettings() {
+        startActivity(Intent(this, SettingsActivity::class.java))
     }
 
     /**
@@ -216,9 +179,9 @@ class MainActivity : AppCompatActivity() {
             }
 
             // Some hardware has a MENU key and some does not; where it exists it opens
-            // the same overflow as the sidebar's gear.
+            // the same Settings menu as the sidebar's gear.
             if (event.keyCode == KeyEvent.KEYCODE_MENU) {
-                showOverflow()
+                openSettings()
                 return true
             }
 
@@ -229,7 +192,7 @@ class MainActivity : AppCompatActivity() {
                     // Focus search would otherwise pick the microphone, since the
                     // buttons sit beside the box rather than above it.
                     KeyEvent.KEYCODE_DPAD_UP -> {
-                        binding.buttonChats.requestFocus()
+                        binding.buttonNewChat.requestFocus()
                         return true
                     }
                     KeyEvent.KEYCODE_DPAD_DOWN -> {
@@ -279,16 +242,6 @@ class MainActivity : AppCompatActivity() {
         if (adapter.count == 0) return
         val step = (binding.listMessages.height * 2 / 3).coerceAtLeast(48)
         binding.listMessages.smoothScrollBy(step * direction, 120)
-    }
-
-    // ---- config import ----
-
-    private fun showReport(report: ConfigImporter.Report) {
-        AlertDialog.Builder(this)
-            .setTitle(report.title)
-            .setMessage(report.message)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
     }
 
     // ---- voice input ----
@@ -457,7 +410,7 @@ class MainActivity : AppCompatActivity() {
 
         if (!prefs.isConfigured) {
             Toast.makeText(this, R.string.need_api_key, Toast.LENGTH_LONG).show()
-            startActivity(Intent(this, SettingsActivity::class.java))
+            startActivity(Intent(this, ApiSettingsActivity::class.java))
             return
         }
 

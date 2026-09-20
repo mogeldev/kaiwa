@@ -66,17 +66,28 @@
             android:label="@string/chat_list_title"
             android:screenOrientation="portrait" />
 
+        <!-- The Settings menu: the three things that are not chatting. -->
         <activity
             android:name=".SettingsActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:label="@string/settings_title"
+            android:screenOrientation="portrait" />
+
+        <!--
+            The API form, reached from the Settings menu. It is the one that wants the
+            keyboard, hence the resize.
+        -->
+        <activity
+            android:name=".ApiSettingsActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:label="@string/api_settings_title"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
 
         <!--
-            Reached from Settings, not from the sidebar: it is not something you reach for
-            while chatting.
+            Reached from the Settings menu: it is not something you reach for while chatting.
         -->
         <activity
             android:name=".AboutActivity"

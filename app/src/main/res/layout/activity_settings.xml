@@ -1,16 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Settings menu: the three things that are not chatting.
+
+    A screen of its own rather than the popup menu it used to be. A popup cannot be driven
+    by focus the way everything else in the app can, and the config import - which is the
+    point of the whole app on a keypad - deserved a labelled row rather than second place in
+    an overflow.
+
+    The rows are ordinary focusable views, so the framework's own focus search walks them and
+    Up from the first one reaches the header's Back button without any key handling.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/kaiwa_bg"
     android:orientation="vertical">
 
-    <!--
-        This screen's own header: a Back button and a title, as ordinary views rather than
-        an action bar. An action bar's up arrow would be the conventional place for it, but
-        action-bar items cannot take focus on a screen the platform considers touch-capable,
-        and a Back button the keypad cannot reach is no way out at all.
-    -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="@dimen/control_height"
@@ -37,103 +42,21 @@
             android:textSize="16sp" />
     </LinearLayout>
 
-    <ScrollView
-        android:id="@+id/scrollSettings"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true">
+    <TextView
+        android:id="@+id/rowImport"
+        style="@style/Kaiwa.MenuRow"
+        android:text="@string/import_config">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingLeft="18dp"
-            android:paddingRight="18dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp">
+        <requestFocus />
+    </TextView>
 
-            <TextView
-                style="@style/Kaiwa.FieldLabel"
-                android:text="@string/label_api_key" />
+    <TextView
+        android:id="@+id/rowApiSettings"
+        style="@style/Kaiwa.MenuRow"
+        android:text="@string/api_settings_title" />
 
-            <EditText
-                android:id="@+id/editApiKey"
-                style="@style/Kaiwa.Field"
-                android:hint="@string/hint_api_key"
-                android:inputType="textPassword">
-
-                <requestFocus />
-            </EditText>
-
-            <TextView
-                style="@style/Kaiwa.FieldLabel"
-                android:text="@string/label_base_url" />
-
-            <EditText
-                android:id="@+id/editBaseUrl"
-                style="@style/Kaiwa.Field"
-                android:hint="@string/hint_base_url"
-                android:inputType="textUri" />
-
-            <TextView
-                style="@style/Kaiwa.FieldLabel"
-                android:text="@string/label_model" />
-
-            <EditText
-                android:id="@+id/editModel"
-                style="@style/Kaiwa.Field"
-                android:hint="@string/hint_model"
-                android:inputType="text" />
-
-            <TextView
-                style="@style/Kaiwa.FieldLabel"
-                android:text="@string/label_system_prompt" />
-
-            <EditText
-                android:id="@+id/editSystemPrompt"
-                style="@style/Kaiwa.Field"
-                android:gravity="top|start"
-                android:inputType="textMultiLine"
-                android:minLines="3" />
-
-            <!--
-                Test connection sits close to the last field: everything on this screen has
-                to fit 511dp without scrolling, and the spacing is where the room came from.
-            -->
-            <Button
-                android:id="@+id/buttonTest"
-                style="@style/Kaiwa.Button"
-                android:layout_marginTop="10dp"
-                android:text="@string/action_test" />
-
-            <Button
-                android:id="@+id/buttonSave"
-                style="@style/Kaiwa.Button"
-                android:layout_marginTop="8dp"
-                android:text="@string/action_save" />
-
-            <TextView
-                android:id="@+id/textStatus"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:lineSpacingMultiplier="1.15"
-                android:textColor="@color/text_muted"
-                android:textSize="13sp"
-                android:visibility="gone" />
-
-            <!--
-                About is a submenu of its own rather than a block of text down here: it is
-                the one thing on this screen that cannot be changed, and a form is for
-                things that can.
-            -->
-            <Button
-                android:id="@+id/buttonAbout"
-                style="@style/Kaiwa.Button"
-                android:layout_marginTop="8dp"
-                android:text="@string/action_about" />
-
-        </LinearLayout>
-    </ScrollView>
+    <TextView
+        android:id="@+id/rowAbout"
+        style="@style/Kaiwa.MenuRow"
+        android:text="@string/action_about" />
 </LinearLayout>

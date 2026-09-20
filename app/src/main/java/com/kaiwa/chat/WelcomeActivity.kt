@@ -53,9 +53,11 @@ class WelcomeActivity : AppCompatActivity() {
 
         binding.buttonImport.setOnClickListener { pickConfig.launch(arrayOf("*/*")) }
         binding.buttonSettings.setOnClickListener {
-            // A key typed by hand is setup too, so coming back may be the last step.
+            // A key typed by hand is setup too, so coming back may be the last step. This
+            // goes straight to the form, past the Settings menu: the other two rows there
+            // are the import, which this screen offers itself, and About.
             returningFromSettings = true
-            startActivity(Intent(this, SettingsActivity::class.java))
+            startActivity(Intent(this, ApiSettingsActivity::class.java))
         }
     }
 

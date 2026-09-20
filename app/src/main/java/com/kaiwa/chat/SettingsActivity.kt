@@ -2,27 +2,42 @@ package com.kaiwa.chat
 
 import android.content.Intent
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.view.KeyEvent
-import android.view.View
-import android.widget.EditText
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.kaiwa.chat.databinding.ActivitySettingsBinding
 
 /**
- * Settings for the API connection.
+ * The Settings menu: the three things that are not chatting.
  *
- * "Test connection" calls GET /models: it validates the key, reports the models the
- * key can actually use, and (on this SoftBank handset) triggers the network consent
- * dialog the first time the app touches the network.
+ * A screen of its own rather than the popup menu it used to be, because a popup cannot be
+ * driven by focus the way everything else here can - and because the config import is the
+ * point of the app on a keypad, which is not second place in an overflow.
+ *
+ * Every row is an ordinary focusable view, so there is no key handling on this screen: the
+ * framework's focus search walks the rows, and Up from the first one reaches the Back button.
  */
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var prefs: Prefs
-    private val main = Handler(Looper.getMainLooper())
-    private var testing = false
+
+    /**
+     * The system file picker, registered during construction as the result API requires.
+     *
+     * Every MIME type is accepted rather than only "application/json": a config named .txt,
+     * or saved with no extension, would otherwise be greyed out and unselectable - a dead end
+     * when the picker has to be driven with four arrow keys.
+     */
+    private val pickConfig =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) {
+                Toast.makeText(this, R.string.import_cancelled, Toast.LENGTH_SHORT).show()
+            } else {
+                showReport(ConfigImporter.importFromUri(this, uri, prefs))
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,129 +45,23 @@ class SettingsActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = Prefs(this)
-        binding.editApiKey.setText(prefs.apiKey)
-        binding.editBaseUrl.setText(prefs.baseUrl)
-        binding.editModel.setText(prefs.model)
-        binding.editSystemPrompt.setText(prefs.systemPrompt)
 
         binding.buttonBack.setOnClickListener { finish() }
-        binding.buttonTest.setOnClickListener { testConnection() }
-        binding.buttonAbout.setOnClickListener {
+        binding.rowImport.setOnClickListener { pickConfig.launch(arrayOf("*/*")) }
+        binding.rowApiSettings.setOnClickListener {
+            startActivity(Intent(this, ApiSettingsActivity::class.java))
+        }
+        binding.rowAbout.setOnClickListener {
             startActivity(Intent(this, AboutActivity::class.java))
         }
-        binding.buttonSave.setOnClickListener {
-            persistFields()
-            finish()
-        }
     }
 
-    /** Also save when leaving via Back, so a typed key is never silently lost. */
-    override fun onPause() {
-        super.onPause()
-        persistFields()
-    }
-
-    /**
-     * The arrow keys, which the fields would otherwise keep. An `EditText` holds them for as
-     * long as it can, and these fields swallow Down even at the end of a single line, so
-     * without this the form cannot be walked at all: Down never leaves the first field, and Up
-     * never leaves any of them. Both keys are handed to the focus search instead, but only when
-     * the caret is on the field's first or last line, so the arrows still edit the wrapped
-     * system prompt. The buttons are left to the framework, which handles them by itself.
-     */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            if (event.keyCode == KeyEvent.KEYCODE_CALL) {
-                testConnection()
-                return true
-            }
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP && caretIsAtTheTop()) {
-                return moveFocus(View.FOCUS_UP)
-            }
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && caretIsAtTheBottom()) {
-                return moveFocus(View.FOCUS_DOWN)
-            }
-        }
-        return super.dispatchKeyEvent(event)
-    }
-
-    /** Hands the arrow to the focus search, which also knows about the header above the form. */
-    private fun moveFocus(direction: Int): Boolean {
-        val next = currentFocus?.focusSearch(direction) ?: return false
-        return next.requestFocus()
-    }
-
-    /** True when Up belongs to the screen rather than to the caret. */
-    private fun caretIsAtTheTop(): Boolean {
-        val field = currentFocus as? EditText ?: return false
-        val layout = field.layout ?: return true
-        return layout.getLineForOffset(field.selectionStart) == 0
-    }
-
-    /**
-     * The same downwards. Line-based rather than offset-based on purpose: a caret at the end of
-     * the first line of a wrapped prompt can still go down, and only making the arrow leave at
-     * the very end of the text would mean holding the key until the caret got there. A
-     * single-line field has one line, so it always answers true to both.
-     */
-    private fun caretIsAtTheBottom(): Boolean {
-        val field = currentFocus as? EditText ?: return false
-        val layout = field.layout ?: return true
-        return layout.getLineForOffset(field.selectionEnd) == layout.lineCount - 1
-    }
-
-    private fun persistFields() {
-        prefs.apiKey = binding.editApiKey.text.toString()
-        prefs.baseUrl = binding.editBaseUrl.text.toString().ifBlank { Prefs.DEFAULT_BASE_URL }
-        prefs.model = binding.editModel.text.toString().ifBlank { Prefs.DEFAULT_MODEL }
-        prefs.systemPrompt = binding.editSystemPrompt.text.toString()
-    }
-
-    private fun testConnection() {
-        if (testing) return
-        persistFields()
-
-        if (prefs.apiKey.isBlank()) {
-            showStatus(getString(R.string.need_api_key))
-            return
-        }
-
-        testing = true
-        binding.buttonTest.isEnabled = false
-        showStatus(getString(R.string.testing))
-
-        val currentPrefs = prefs
-        Thread {
-            val result = ApiClient.listModels(currentPrefs)
-            main.post {
-                showStatus(
-                    when (result) {
-                        is ApiClient.Result.Success -> result.content
-                        is ApiClient.Result.Failure -> getString(R.string.test_failed, result.message)
-                    }
-                )
-                testing = false
-                binding.buttonTest.isEnabled = true
-            }
-        }.start()
-    }
-
-    /**
-     * The status line is the last thing on the screen, and it is not focusable, so the keypad
-     * will never scroll to it. It scrolls itself into view instead - by the smallest amount
-     * that uncovers it, or, if the list of models is taller than the screen, to its first
-     * line, because the answer is at the top of it.
-     */
-    private fun showStatus(text: String) {
-        binding.textStatus.text = text
-        binding.textStatus.visibility = View.VISIBLE
-
-        binding.textStatus.post {
-            val status = binding.textStatus
-            val viewport = binding.scrollSettings.height
-            val target = if (status.height > viewport) status.top
-                         else (status.bottom - viewport).coerceAtLeast(0)
-            binding.scrollSettings.smoothScrollTo(0, target)
-        }
+    /** What the import did, in the same dialog the welcome screen shows. */
+    private fun showReport(report: ConfigImporter.Report) {
+        AlertDialog.Builder(this)
+            .setTitle(report.title)
+            .setMessage(report.message)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 }

@@ -15,15 +15,15 @@
     <string name="need_api_key">Set your API key first.</string>
 
     <string name="settings_title">Settings</string>
+    <string name="api_settings_title">API settings</string>
     <!--
         Header and button labels are symbols, not words: this screen is 320dp wide and
         the right-hand column is narrow, so "Send" wrapped onto two lines.
         Geometric shapes came out fine on the device already (the scroll arrows).
     -->
     <string name="action_chats">\uD83D\uDCAC</string>
-    <string name="action_settings">Setup</string>
-    <string name="chat_list_title">Chats</string>
     <string name="action_new_chat">+</string>
+    <string name="chat_list_title">Chats</string>
     <string name="action_delete">Delete</string>
     <!--
         The way out of a submenu: the arrow alone, like the scroll and send glyphs. A word
