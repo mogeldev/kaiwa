@@ -69,14 +69,21 @@
     </LinearLayout>
 
     <!--
-        Right column: controls for the transcript. Every button sets minWidth/minHeight to
-        0, because the platform default is 88dp and would force this column far wider than
-        the screen can spare. textAllCaps is off so "Send" fits on one line in 62dp.
+        Right column: every control, grouped at the bottom of the screen where the
+        thumb and the D-pad both reach it, with the free space left above. Each button
+        sets minWidth/minHeight to 0, because the platform default is 88dp and would
+        force this column far wider than the screen can spare. textAllCaps is off so
+        "Send" fits on one line in 62dp.
     -->
     <LinearLayout
         android:layout_width="62dp"
         android:layout_height="match_parent"
         android:orientation="vertical">
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
         <Button
             android:id="@+id/buttonScrollUp"
@@ -101,11 +108,6 @@
             android:text="@string/scroll_down"
             android:textAllCaps="false"
             android:textSize="13sp" />
-
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
 
         <Button
             android:id="@+id/buttonMic"
