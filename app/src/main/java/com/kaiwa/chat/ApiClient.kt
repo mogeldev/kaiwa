@@ -19,6 +19,10 @@ import javax.net.ssl.SSLException
  * Minimal client for any OpenAI-compatible API (DeepSeek by default), plus the
  * speech-to-text endpoint that voice input posts to.
  *
+ * A reply is not always an answer: it can be a request to run a tool instead. [send]
+ * handles both, running what was asked for and asking again. [Weather] is the only tool
+ * it has, and it is not advertised unless [Prefs.weather] says so.
+ *
  * Built on HttpURLConnection + org.json deliberately: both ship with Android, so the
  * app carries no networking or JSON dependency at all. On a Snapdragon 210 with 1 GB
  * of RAM that is worth more than the convenience of Retrofit/OkHttp.
@@ -44,6 +48,13 @@ object ApiClient {
     private const val EMPTY_OBJECT = "{}"
     private const val CRLF = "\r\n"
 
+    /**
+     * How many times the model may ask for a tool before it is made to answer. Three is
+     * already generous for a single weather lookup; the cap is there so a model that
+     * loops cannot spend the user's quota by itself.
+     */
+    private const val MAX_TOOL_ROUNDS = 3
+
     /** How one endpoint authenticates. The transcription box uses its own header. */
     private data class Auth(val header: String, val scheme: String, val key: String)
 
@@ -60,14 +71,98 @@ object ApiClient {
         val write: (OutputStream) -> Unit
     )
 
-    /** POST to the configured chat path. */
+    /**
+     * POST to the configured chat path, running any tool the model asks for on the way.
+     *
+     * A completion is text in and text out, so a question about the weather has nothing
+     * to draw on. What the model can do is ask: with [Prefs.weather] on, the request
+     * carries the tools the app knows how to run, and a reply of `tool_calls` instead of
+     * text means "run these, then ask me again". That loop is the whole of tool calling
+     * from this end of the wire.
+     *
+     * The exchange stays out of the conversation: only the question and the final answer
+     * are ever saved, so a chat file does not grow a transcript of plumbing the user
+     * never saw.
+     */
     fun send(prefs: Prefs, history: List<Message>): Result {
         val endpoint = buildEndpoint(prefs, prefs.chatPath)
-        val json = buildBody(prefs, history).toByteArray(Charsets.UTF_8)
+        val messages = buildMessages(prefs, history)
+
+        // One pass more than there are tool rounds, so the last request is always free to
+        // answer in words, and a model that only ever asks for tools gets cut off.
+        repeat(MAX_TOOL_ROUNDS + 1) { round ->
+            val raw = when (val posted = post(prefs, endpoint, messages)) {
+                is Result.Failure -> return posted
+                is Result.Success -> posted.content
+            }
+
+            val message = firstChoiceMessage(raw) ?: return Result.Success(extractContent(raw))
+            val calls = message.optJSONArray("tool_calls")
+            if (calls == null || calls.length() == 0) return Result.Success(extractContent(raw))
+
+            if (round == MAX_TOOL_ROUNDS) {
+                return Result.Failure("The model kept asking for tools instead of answering.")
+            }
+
+            // The assistant's own turn goes back first: the API rejects a tool result
+            // that does not answer a call it can see in the conversation.
+            messages.put(echoOf(message, calls))
+            for (i in 0 until calls.length()) {
+                messages.put(toolResultFor(calls.getJSONObject(i)))
+            }
+        }
+
+        return Result.Failure("The model never answered.")
+    }
+
+    private fun post(prefs: Prefs, endpoint: String, messages: JSONArray): Result {
+        val json = buildBody(prefs, messages).toByteArray(Charsets.UTF_8)
         return request(
             prefs, "POST", endpoint,
             Body(json.size, JSON_CONTENT_TYPE) { it.write(json) }
-        ) { raw -> Result.Success(extractContent(raw)) }
+        ) { raw -> Result.Success(raw) }
+    }
+
+    /** The reply's message object, or null when the response is not a completion at all. */
+    private fun firstChoiceMessage(raw: String): JSONObject? = try {
+        JSONObject(raw).optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+    } catch (e: Exception) {
+        null
+    }
+
+    /** The assistant's turn, put back with its tool calls so the results have context. */
+    private fun echoOf(message: JSONObject, calls: JSONArray): JSONObject {
+        val text = message.optString("content").orEmpty()
+        return JSONObject()
+            .put("role", Message.ROLE_ASSISTANT)
+            .put("content", if (text.isBlank()) JSONObject.NULL else text)
+            .put("tool_calls", calls)
+    }
+
+    /**
+     * Runs one requested tool, wrapped as the `tool` turn the API expects back.
+     *
+     * A name the app does not know, or a tool that fails, comes back as text too: the
+     * model can then say so in its reply, which is a better outcome than the whole send
+     * failing over a tool the app never had.
+     */
+    private fun toolResultFor(call: JSONObject): JSONObject {
+        val function = call.optJSONObject("function")
+        val name = function?.optString("name").orEmpty()
+        val arguments = function?.optString("arguments").orEmpty()
+
+        val output = when (name) {
+            Weather.NAME -> {
+                val location = parseObject(arguments).optString("location").trim()
+                if (location.isEmpty()) "No location was given." else Weather.run(location)
+            }
+            else -> "There is no tool called \"$name\"."
+        }
+
+        return JSONObject()
+            .put("role", "tool")
+            .put("tool_call_id", call.optString("id"))
+            .put("content", output)
     }
 
     /** GET the configured models path - doubles as a connectivity and credential check. */
@@ -199,7 +294,7 @@ object ApiClient {
                 }
 
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "Kaiwa/1.0 (Android)")
+                setRequestProperty("User-Agent", "Kaiwa/${BuildConfig.VERSION_NAME} (Android)")
 
                 val headers = parseObject(extraHeaders)
                 headers.keys().forEach { name -> setRequestProperty(name, headers.optString(name)) }
@@ -226,7 +321,12 @@ object ApiClient {
         }
     }
 
-    private fun buildBody(prefs: Prefs, history: List<Message>): String {
+    /**
+     * The conversation as the API wants it: the system prompt first, then the history,
+     * capped at what [ChatStore] keeps. Kept separate from the body around it because
+     * tool calling appends to it between requests.
+     */
+    private fun buildMessages(prefs: Prefs, history: List<Message>): JSONArray {
         val messages = JSONArray()
 
         if (prefs.systemPrompt.isNotBlank()) {
@@ -243,6 +343,10 @@ object ApiClient {
             .takeLast(ChatStore.MAX_MESSAGES)
             .forEach { messages.put(JSONObject().put("role", it.role).put("content", it.content)) }
 
+        return messages
+    }
+
+    private fun buildBody(prefs: Prefs, messages: JSONArray): String {
         val root = JSONObject()
             .put("model", prefs.model)
             .put("messages", messages)
@@ -251,6 +355,12 @@ object ApiClient {
         // Only sent when set, so a provider that rejects unknown parameters is unaffected.
         prefs.temperature.toDoubleOrNull()?.let { root.put("temperature", it) }
         prefs.maxTokens.toIntOrNull()?.let { root.put("max_tokens", it) }
+
+        // Off by default, because a provider that does not do tool calling may reject a
+        // request carrying `tools` rather than ignore it.
+        if (prefs.weather) {
+            root.put("tools", JSONArray().put(Weather.declaration()))
+        }
 
         // Provider-specific fields last, so they can override the standard ones.
         val extra = parseObject(prefs.extraBody)

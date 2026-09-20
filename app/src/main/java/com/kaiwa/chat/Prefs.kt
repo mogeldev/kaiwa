@@ -94,6 +94,16 @@ class Prefs(context: Context) {
         get() = sp.getBoolean(KEY_ALLOW_CLEARTEXT, false)
         set(value) = sp.edit().putBoolean(KEY_ALLOW_CLEARTEXT, value).apply()
 
+    /**
+     * Whether the chat request advertises the tools the app can run by itself - the
+     * weather, so far. Off by default: a provider that does not do tool calling may
+     * reject a request carrying `tools` rather than ignore it, and this app promises to
+     * work with any OpenAI-compatible API.
+     */
+    var weather: Boolean
+        get() = sp.getBoolean(KEY_WEATHER, false)
+        set(value) = sp.edit().putBoolean(KEY_WEATHER, value).apply()
+
     // ---- Voice input: the speech-to-text endpoint. ----
 
     /**
@@ -208,6 +218,7 @@ class Prefs(context: Context) {
         private const val KEY_MAX_TOKENS = "max_tokens"
         private const val KEY_TIMEOUT_SECONDS = "timeout_seconds"
         private const val KEY_ALLOW_CLEARTEXT = "allow_cleartext"
+        private const val KEY_WEATHER = "weather"
         private const val KEY_TRANSCRIBE_BASE_URL = "transcribe_base_url"
         private const val KEY_TRANSCRIBE_API_KEY = "transcribe_api_key"
         private const val KEY_TRANSCRIBE_PATH = "transcribe_path"

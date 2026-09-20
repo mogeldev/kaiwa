@@ -156,6 +156,7 @@ object ConfigImporter {
         val maxTokens: String,
         val timeoutSeconds: Int,
         val allowCleartext: Boolean,
+        val weather: Boolean,
         val transcribeBaseUrl: String,
         val transcribeApiKey: String,
         val transcribePath: String,
@@ -181,6 +182,7 @@ object ConfigImporter {
             prefs.maxTokens = maxTokens
             prefs.timeoutSeconds = timeoutSeconds
             prefs.allowCleartext = allowCleartext
+            prefs.weather = weather
             prefs.transcribeBaseUrl = transcribeBaseUrl
             prefs.transcribeApiKey = transcribeApiKey
             prefs.transcribePath = transcribePath
@@ -205,6 +207,7 @@ object ConfigImporter {
                     }
                 ).append('\n')
                 if (allowCleartext) append("Plain http:// allowed").append('\n')
+                if (weather) append("Weather tool on").append('\n')
                 append("Applied: ").append(applied.joinToString(", "))
             }
         }
@@ -267,6 +270,17 @@ object ConfigImporter {
                     "Add \"allowCleartext\": true to confirm the endpoint is yours " +
                     "(a local Ollama or LM Studio, for example)."
             )
+        }
+
+        // Same shape as allowCleartext: a present field has to be a real boolean, so a
+        // config that says "weather": "yes" is rejected rather than quietly ignored.
+        val weather = when {
+            !root.has("weather") -> prefs.weather
+            root.get("weather") is Boolean -> {
+                applied += "weather"
+                root.getBoolean("weather")
+            }
+            else -> throw Invalid("\"weather\" must be true or false.")
         }
 
         val model = text("model", prefs.model)
@@ -417,6 +431,7 @@ object ConfigImporter {
             maxTokens = maxTokens,
             timeoutSeconds = timeoutSeconds,
             allowCleartext = allowCleartext,
+            weather = weather,
             transcribeBaseUrl = transcribeBaseUrl,
             transcribeApiKey = transcribeApiKey,
             transcribePath = transcribePath,

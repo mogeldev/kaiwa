@@ -19,6 +19,7 @@
   "maxTokens": 1024,
   "timeoutSeconds": 90,
   "allowCleartext": false,
+  "weather": true,
 
   "transcribe": {
     "baseUrl": "https://whisper.example.com",
