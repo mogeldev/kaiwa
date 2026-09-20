@@ -116,10 +116,36 @@ class ChatListActivity : AppCompatActivity() {
         return true
     }
 
-    /** Puts the keypad on [chatId]'s row, falling back to the first one. */
+    /**
+     * Puts the keypad on [chatId]'s row, falling back to the first one.
+     *
+     * A `ListView` only holds children for the rows it has laid out, so a position in
+     * [chats] is not an index into them: on a list longer than the screen the two stop
+     * agreeing and the wrong row - or no row - takes focus. Asking the list which position
+     * each child belongs to is the only mapping that survives scrolling.
+     */
     private fun focusRow(chatId: String) {
-        val index = chats.indexOfFirst { it.id == chatId }.takeIf { it >= 0 } ?: 0
-        rows().getOrNull(index)?.requestFocus()
+        val position = chats.indexOfFirst { it.id == chatId }.takeIf { it >= 0 } ?: 0
+        // A row below the fold has no child yet, so bring it into view first.
+        binding.listChats.setSelection(position)
+        focusPosition(position)
+    }
+
+    /**
+     * Focuses the row laid out for [position]. `setSelection` only schedules a layout, so
+     * that row may not exist on the first pass; retry once, and if it is still not there
+     * leave focus alone rather than putting it on some other chat.
+     */
+    private fun focusPosition(position: Int, retries: Int = 1) {
+        binding.listChats.post {
+            val row = rows().firstOrNull {
+                binding.listChats.getPositionForView(it) == position
+            }
+            when {
+                row != null -> row.requestFocus()
+                retries > 0 -> focusPosition(position, retries - 1)
+            }
+        }
     }
 
     private fun open(id: String) {
