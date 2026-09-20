@@ -258,9 +258,26 @@ different service from the chat provider - see [Voice input](#voice-input).
 
 ### Examples
 
-`config.example.json` is the DeepSeek default; `config.local.example.json` is a local
-Ollama; `config.voice.example.json` adds a transcription endpoint. Three more, showing what
-the extra fields are for.
+`config.example.json` holds the DeepSeek default with **every** field spelled out, voice
+input included, so it doubles as the schema reference: every key the importer understands
+appears in it.
+
+The variants below are what changes for other providers. Each is a partial file, which is
+allowed - anything absent keeps its current value.
+
+**Local Ollama or LM Studio** - plain `http://` on the LAN, no key, and a longer timeout
+because a local model is slow to start:
+
+```json
+{
+  "version": 1,
+  "baseUrl": "http://192.168.1.50:11434/v1",
+  "model": "llama3.2",
+  "apiKey": "",
+  "allowCleartext": true,
+  "timeoutSeconds": 180
+}
+```
 
 **OpenAI**
 
@@ -397,7 +414,7 @@ The shape this was built against is
 
 It is a nested object and takes the same rules as the rest of the config: partial is fine, an
 explicit `null` clears one field, and `"transcribe": null` switches voice input off
-altogether. `config.voice.example.json` is a complete example.
+altogether. The `transcribe` block in `config.example.json` spells out every field.
 
 `transcribe.timeoutSeconds` is separate from `timeoutSeconds` on purpose. Transcription on a
 CPU box costs about **23 seconds of fixed overhead** before it looks at the audio, then
@@ -561,9 +578,7 @@ Kaiwa/
 ├── build.gradle.kts               # AGP 9.4.0 only
 ├── gradle/wrapper/                # Gradle 9.7.1
 ├── dev.ps1                        # build + install + launch, on emulator or phone
-├── config.example.json            # DeepSeek default
-├── config.local.example.json      # local Ollama
-├── config.voice.example.json      # chat plus a transcription endpoint
+├── config.example.json            # every setting, chat and voice
 └── app/src/main/
     ├── AndroidManifest.xml        # INTERNET + RECORD_AUDIO; no required hardware
     ├── java/com/kaiwa/chat/
