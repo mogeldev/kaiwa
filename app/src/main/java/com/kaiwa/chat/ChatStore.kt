@@ -61,9 +61,6 @@ object ChatStore {
         }
     }
 
-    fun findChat(context: Context, id: String): ChatMeta? =
-        listChats(context).firstOrNull { it.id == id }
-
     private fun writeIndex(context: Context, chats: List<ChatMeta>) {
         try {
             val arr = JSONArray()

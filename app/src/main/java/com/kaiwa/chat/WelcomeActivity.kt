@@ -15,7 +15,7 @@ import com.kaiwa.chat.databinding.ActivityWelcomeBinding
  * It exists because the app used to open straight onto Settings, which is the wrong first
  * impression on a keypad-only handset. The whole point of the config import is that the
  * API key never has to be typed, so the file picker is what should be offered first.
- * Settings is still one button down, for a key typed in by hand.
+ * Typing a key in by hand is still one button down, and goes straight to the API form.
  *
  * [MainActivity] starts this only while [Prefs.isConfigured] is false, and this finishes
  * as soon as it becomes true, so the screen is gone for good once setup is done.

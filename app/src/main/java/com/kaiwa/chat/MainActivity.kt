@@ -102,7 +102,7 @@ class MainActivity : AppCompatActivity() {
         binding.buttonChats.setOnClickListener {
             startActivity(Intent(this, ChatListActivity::class.java))
         }
-        binding.buttonOverflow.setOnClickListener { openSettings() }
+        binding.buttonSettings.setOnClickListener { openSettings() }
 
         // Send straight from the keyboard/IME without reaching for the button.
         binding.editInput.setOnEditorActionListener { _, actionId, event ->
@@ -418,7 +418,7 @@ class MainActivity : AppCompatActivity() {
         messages.add(Message(Message.ROLE_USER, text))
 
         // The first message names an untitled chat, so no title ever has to be typed.
-        // That name shows in the chat list; the header keeps the app name.
+        // The name shows in the chat list; the chat screen itself is never titled.
         ChatStore.nameFromFirstMessage(this, chatId, text)
 
         // Show a placeholder while the request is in flight, then replace it.

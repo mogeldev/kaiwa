@@ -31,7 +31,7 @@ constraints rather than squeezed into them afterwards.
 └───────────────────────────────────────┴──────┘
 ```
 
-The header moved into the sidebar: the actions that used to be action-bar items live in that
+The header's actions moved into the sidebar: what used to be action-bar items lives in that
 column - **+** for a new chat, **💬** for the chat list, and **⚙** for the Settings menu, which
 holds the config import, the API form and About. The transcript therefore gets the full height
 of the screen, and the chrome is a band down the side rather than a band across the top.
@@ -83,15 +83,15 @@ The launcher icon is the same blue with a white bubble on it, and takes both fro
 rather than repeating the hex. It used to carry the light theme's own colours, which by then
 were the only ones in the app that belonged to no palette at all.
 
-Labels are symbols because words do not fit. The sidebar is deliberately narrow -
-`@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send" wrapped
-onto two lines at the width it used to be. The buttons also zero `minWidth`, because the
-platform default is 88dp and would drag the column out to it.
+The chat screen's own controls are symbols because words do not fit there. The sidebar is
+deliberately narrow - `@dimen/side_bar_width`, 44dp - because everything in it is a single
+glyph, and "Send" wrapped onto two lines at the width it used to be. The buttons also zero
+`minWidth`, because the platform default is 88dp and would drag the column out to it.
 
 The submenu headers follow the same rule: the way out is a square chip the height and the
 width of a control - `@dimen/control_height`, 34dp - holding the arrow alone, with the title
-beside it naming the screen. A word there would have been the only label in the app that is
-not a symbol, and the title already says where you are.
+beside it naming the screen. A word would have spent that chip's width restating what the
+arrow already says.
 
 The **microphone** records a voice note, has it transcribed, and sends the words to the chat
 API as if they had been typed. It is one button with two jobs - it starts a recording and it
@@ -139,6 +139,7 @@ stops one - because the column is narrow and there is nowhere for a second contr
 - [The About screen](#the-about-screen)
 - [Entering the API key without typing it](#entering-the-api-key-without-typing-it)
 - [Toolchain](#toolchain)
+- [The signing key is in this repository](#the-signing-key-is-in-this-repository)
 - [Repository layout](#repository-layout)
 
 ## Requirements
@@ -600,7 +601,7 @@ the moment you start typing. `MainActivity.dispatchKeyEvent` therefore moves foc
 
 | When focus is | Key | Result |
 | --- | --- | --- |
-| the input | `UP` | the sidebar (Chats) |
+| the input | `UP` | the sidebar's first control, **+** |
 | the input | `DOWN` | Send |
 
 `LEFT`/`RIGHT` are deliberately left alone, so they still move the caret while editing.
@@ -635,6 +636,7 @@ walks them with no key handling at all, and Up from the first row reaches the he
 
 | Field | Default |
 | --- | --- |
+| API key | empty - the config import is the usual way to set it |
 | Base URL | `https://api.deepseek.com` |
 | Model | `deepseek-chat` |
 | System prompt | short-reply prompt tuned for a 320dp screen |

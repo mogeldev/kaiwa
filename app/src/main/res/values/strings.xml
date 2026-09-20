@@ -17,18 +17,19 @@
     <string name="settings_title">Settings</string>
     <string name="api_settings_title">API settings</string>
     <!--
-        Header and button labels are symbols, not words: this screen is 320dp wide and
-        the right-hand column is narrow, so "Send" wrapped onto two lines.
-        Geometric shapes came out fine on the device already (the scroll arrows).
+        The chat screen's own controls are symbols, not words: the right-hand column is
+        44dp wide, and "Send" wrapped onto two lines at the width it used to be. Geometric
+        shapes came out fine on the device already (the scroll arrows). The submenus label
+        themselves with words, because they have the width for them.
     -->
     <string name="action_chats">\uD83D\uDCAC</string>
     <string name="action_new_chat">+</string>
     <string name="chat_list_title">Chats</string>
     <string name="action_delete">Delete</string>
     <!--
-        The way out of a submenu: the arrow alone, like the scroll and send glyphs. A word
-        beside it would be the only label in the app that is not a symbol, and the title
-        next to it already says which screen this is.
+        The way out of a submenu: the arrow alone, in a chip the size of one sidebar
+        control. The title beside it already names the screen, and a word would have spent
+        that chip's width saying what the arrow already says.
     -->
     <string name="action_back">\u25C0</string>
     <string name="delete_chat_title">Delete chat?</string>
@@ -37,11 +38,10 @@
     <string name="scroll_up">\u25B2</string>
     <string name="scroll_down">\u25BC</string>
     <!--
-        A gear, for the sidebar's overflow. The menu behind it holds Settings and the config
-        import, so the icon can say "settings" - but it stays a menu, because the import has
-        nowhere else to live on this screen.
+        A gear, for Settings. It was an overflow (three dots) opening a popup menu, and it
+        is neither of those things now: the gear opens a screen, and the name says so.
     -->
-    <string name="action_more">\u2699</string>
+    <string name="action_settings">\u2699</string>
     <!--
         Voice input. The labels are symbols for the same reason as the rest: the
         right-hand column is narrow. The stop glyph is a geometric shape (U+25A0)
@@ -59,8 +59,6 @@
     <string name="mic_nothing_transcribed">No speech was recognised. Try again.</string>
     <string name="import_config">Import config\u2026</string>
     <string name="import_cancelled">Import cancelled.</string>
-    <string name="clear_conversation">Clear conversation</string>
-    <string name="cleared">Conversation cleared.</string>
     <string name="action_save">Save</string>
     <string name="action_test">Test connection</string>
     <string name="testing">Testing\u2026</string>

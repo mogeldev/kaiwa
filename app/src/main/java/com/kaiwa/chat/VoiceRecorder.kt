@@ -31,8 +31,6 @@ class VoiceRecorder(private val context: Context) {
     private var recorder: MediaRecorder? = null
     private var target: File? = null
 
-    val isRecording: Boolean get() = recorder != null
-
     /**
      * Starts recording and returns the file the audio is going to.
      *

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        The right-hand column, which holds two scroll arrows, the microphone and Send.
+        The right-hand column, which carries the whole chat screen: +, the chat list, the
+        gear, the two scroll arrows, the microphone and Send.
 
         Everything in it is a single glyph, so the width is set by the widest one plus
         padding rather than by a label, and every dp given back is a dp of transcript.
