@@ -106,9 +106,9 @@ stops one - because the column is narrow and there is nowhere for a second contr
 - **The SEND key sends.** `ENTER` sends too, while the input has focus.
 - **Voice input.** The 🎤 button records, a speech-to-text endpoint transcribes it, and the
   words go straight out as a message - no typing at all. See [Voice input](#voice-input).
-- **The weather, looked up for real.** With `"weather": true` the model can ask the app to
-  fetch current conditions and a three-day outlook, so it answers with numbers rather than
-  an apology. See [The weather tool](#the-weather-tool).
+- **Answers it has to look up.** With `"tools": [...]` the model can ask the app for the
+  weather, the air quality and pollen, or a Wikipedia summary, so it answers with numbers and
+  facts rather than an apology. See [Tools the app runs itself](#tools-the-app-runs-itself).
 - **The transcript is never a focus target.** The keypad cannot select it and it never draws
   a highlight; scrolling belongs to the ▲/▼ buttons, and an arriving message pulls the list
   back to the end.
@@ -133,7 +133,7 @@ stops one - because the column is narrow and there is nowhere for a second contr
 - [First run](#first-run)
 - [Configuring by file](#configuring-by-file)
 - [Chats](#chats)
-- [The weather tool](#the-weather-tool)
+- [Tools the app runs itself](#tools-the-app-runs-itself)
 - [Voice input](#voice-input)
 - [The handset](#the-handset)
 - [Two device quirks that will bite you](#two-device-quirks-that-will-bite-you)
@@ -340,7 +340,7 @@ handset, and `Download` is four presses down from the top level.
 | `maxTokens` | unset | Sent as `max_tokens` |
 | `timeoutSeconds` | `90` | 5-600; raise it for a slow local model |
 | `allowCleartext` | `false` | Required for any `http://` endpoint |
-| `weather` | `false` | Lets the model ask the app to run `get_weather` |
+| `tools` | `[]` | Which of the app's tools the chat request advertises |
 
 Voice input is configured separately, in a nested `transcribe` object, because it is a
 different service from the chat provider - see [Voice input](#voice-input).
@@ -465,56 +465,70 @@ creates a fresh empty chat, so there is always somewhere to type.
 Upgrading from the single-conversation version folds the old `conversation.json` into the
 first chat and renames it to `conversation.json.migrated` rather than deleting it.
 
-## The weather tool
+## Tools the app runs itself
 
 A chat completion is text in, text out. The model has no way to look anything up, which is
 why asking about the weather used to get an apology - and no amount of prompt engineering
 fixes that, because there is nothing to draw on.
 
-What the model *can* do is ask. With `"weather": true` the request carries one tool,
-`get_weather`, and a reply of `tool_calls` instead of text means "run this, then ask me
-again". `ApiClient` runs it, hands back the result, and asks again:
+What the model *can* do is ask. With `"tools": [...]` naming them, the request carries their
+declarations, and a reply of `tool_calls` instead of text means "run this, then ask me
+again". `ApiClient` runs it, hands back the result, and asks again.
+
+| Tool | Asks | Answers with |
+| --- | --- | --- |
+| `weather` | Open-Meteo | conditions now, three days ahead, sunrise and sunset, UV |
+| `air_quality` | Open-Meteo's air API | European AQI, PM2.5, PM10, pollen counts |
+| `wikipedia` | the phone's-language Wikipedia | the opening section of the best match |
 
 ```
-question  ->  POST /chat/completions        tools: [get_weather]
-          ->  tool_calls: get_weather("München")
+question  ->  POST /chat/completions        tools: [weather]
+          ->  tool_calls: weather("München")
           ->  geocoding-api.open-meteo.com  48.14, 11.58
-          ->  api.open-meteo.com            13.4C, 83%, code 2, three days
+          ->  api.open-meteo.com            13.5C, 83%, code 2, three days
           ->  POST /chat/completions        question + tool result
           ->  the answer
 ```
 
-**Open-Meteo** is why this needs no configuration of its own: no account, no key, no
-sign-up, and plain GETs returning JSON. It is free for non-commercial use. A keyed weather
-service would have meant another secret in every config file for no more information.
+**None of them needs a key**, which is the point of the choice: no account to create, no
+second secret in every config file, nothing to expire. Open-Meteo is free for
+non-commercial use and Wikipedia's API is public. A keyed weather service would have bought
+nothing but another credential.
 
 What the model receives is facts, not prose:
 
 ```
 Weather for Munich, Bavaria, Germany
-Now: 13.4°C (feels like 13.1°C), humidity 83%, wind 5.2 km/h, partly cloudy
-Today: 13.3 to 24.0°C, rain showers, 23% chance of precipitation
-2026-09-21: 11.6 to 17.0°C, rain, 43% chance of precipitation
-2026-09-22: 8.2 to 17.8°C, overcast, 0% chance of precipitation
+Now: 13.5°C (feels like 13.0°C), humidity 83%, wind 4.8 km/h, partly cloudy
+Today: 13.3 to 24.0°C, rain showers, 23% chance of precipitation, sun 06:57-19:16, UV 4.7
+2026-09-21: 11.6 to 17.0°C, rain, 43% chance of precipitation, UV 3.8
+2026-09-22: 8.2 to 17.8°C, overcast, 0% chance of precipitation, UV 4.6
 ```
 
 It phrases that itself, in whatever language the question was asked in - ask in German and
 the reply comes back in German.
 
-`weather` is **off by default**, and that is not timidity. A provider that does not do tool
+`tools` is **empty by default**, and that is not timidity. A provider that does not do tool
 calling may reject a request carrying `tools` rather than ignore it, and this app promises to
-work with any OpenAI-compatible API. The tool is opt-in, per config file.
+work with any OpenAI-compatible API. Tools are opt-in per config file, and a name this build
+does not have is rejected at import time with the list of the ones it does.
 
 Everything that can go wrong comes back as text rather than as a failure. A place that does
-not exist, or a weather service that cannot be reached, is reported to the model, which says
-so in its reply: `Kein Ort namens "Flurbleberg" gefunden` reads better in the transcript than
-an error bubble, and a typo is an ordinary thing to type.
+not exist, or a service that cannot be reached, is reported to the model, which says so in
+its reply: `Kein Ort namens "Flurbleberg" gefunden` reads better in the transcript than an
+error bubble, and a typo is an ordinary thing to type.
 
-Two smaller decisions worth recording:
+Four decisions worth recording, because each is a rule rather than a preference:
 
-- **The exchange is not saved.** Only the question and the final answer reach `ChatStore`, so
-  a chat file never grows a transcript of plumbing the user never saw.
-- **Three tool rounds, then it must answer.** Generous for a single lookup, and it stops a
+- **Every tool is read-only.** A result is untrusted text dropped into the model's context,
+  and the model is what chooses to call a tool. Anything that writes, sends or deletes would
+  put that text in charge of the action, so there are none - however convenient "new chat"
+  would look. The keypad does those safely already.
+- **Answers are capped at 2000 characters**, in `Tools` rather than in each tool, so a new one
+  cannot forget. A Wikipedia article is tens of kilobytes and the user pays for every token.
+- **The exchange is never saved.** Only the question and the final answer reach `ChatStore`,
+  so a chat file never grows a transcript of plumbing the user never saw.
+- **Three tool rounds, then it must answer.** Generous for a couple of lookups, and it stops a
   model that loops from spending an API quota on its own initiative.
 
 The geocoder is the weak link worth knowing about: it matches names, not intentions.
@@ -831,7 +845,9 @@ Kaiwa/
     │   ├── ConfigImporter.kt      # validates and applies the imported config
     │   ├── ApiClient.kt           # chat + transcription; HttpURLConnection + org.json
     │   ├── VoiceRecorder.kt       # MediaRecorder -> AAC in MPEG-4, for voice input
-    │   ├── Weather.kt            # the one tool the app runs itself: Open-Meteo
+    │   ├── Tool.kt                # what a tool is, and the list of the ones that exist
+    │   ├── OpenMeteo.kt           # weather and air quality, both against Open-Meteo
+    │   ├── Wikipedia.kt           # article summaries, keyless like the rest
     │   ├── ChatStore.kt           # chats/index.json plus one file per chat
     │   ├── ChatAdapter.kt         # BaseAdapter over the transcript
     │   ├── ChatListAdapter.kt     # BaseAdapter over the chat list

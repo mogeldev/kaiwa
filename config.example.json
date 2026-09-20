@@ -19,7 +19,7 @@
   "maxTokens": 1024,
   "timeoutSeconds": 90,
   "allowCleartext": false,
-  "weather": true,
+  "tools": ["weather", "wikipedia", "air_quality"],
 
   "transcribe": {
     "baseUrl": "https://whisper.example.com",

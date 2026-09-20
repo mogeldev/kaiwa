@@ -3,6 +3,7 @@ package com.kaiwa.chat
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -136,6 +137,16 @@ object ConfigImporter {
     private fun isUnset(root: JSONObject, name: String): Boolean =
         root.has(name) && root.opt(name) === JSONObject.NULL
 
+    /** The stored tools array as a line a person can read back in the import report. */
+    private fun readableTools(stored: String): String {
+        val array = try {
+            JSONArray(stored)
+        } catch (e: Exception) {
+            return ""
+        }
+        return (0 until array.length()).joinToString(", ") { array.optString(it) }
+    }
+
     /**
      * The merged result of overlaying the file onto the current settings. Building this
      * first is what allows everything to be checked before any of it is written.
@@ -156,7 +167,7 @@ object ConfigImporter {
         val maxTokens: String,
         val timeoutSeconds: Int,
         val allowCleartext: Boolean,
-        val weather: Boolean,
+        val tools: String,
         val transcribeBaseUrl: String,
         val transcribeApiKey: String,
         val transcribePath: String,
@@ -182,7 +193,7 @@ object ConfigImporter {
             prefs.maxTokens = maxTokens
             prefs.timeoutSeconds = timeoutSeconds
             prefs.allowCleartext = allowCleartext
-            prefs.weather = weather
+            prefs.tools = tools
             prefs.transcribeBaseUrl = transcribeBaseUrl
             prefs.transcribeApiKey = transcribeApiKey
             prefs.transcribePath = transcribePath
@@ -207,7 +218,7 @@ object ConfigImporter {
                     }
                 ).append('\n')
                 if (allowCleartext) append("Plain http:// allowed").append('\n')
-                if (weather) append("Weather tool on").append('\n')
+                append("Tools: ").append(readableTools(tools).ifEmpty { "none" }).append('\n')
                 append("Applied: ").append(applied.joinToString(", "))
             }
         }
@@ -272,15 +283,31 @@ object ConfigImporter {
             )
         }
 
-        // Same shape as allowCleartext: a present field has to be a real boolean, so a
-        // config that says "weather": "yes" is rejected rather than quietly ignored.
-        val weather = when {
-            !root.has("weather") -> prefs.weather
-            root.get("weather") is Boolean -> {
-                applied += "weather"
-                root.getBoolean("weather")
+        // A list of names rather than a flag per tool: adding a tool then costs a line in
+        // the registry, not another boolean in every config file. Names are checked here,
+        // so a typo is reported at import time instead of surfacing later as a model that
+        // mysteriously cannot do the thing.
+        val tools = if (!root.has("tools")) {
+            prefs.tools
+        } else if (isUnset(root, "tools")) {
+            applied += "tools"
+            "[]"
+        } else {
+            val array = root.optJSONArray("tools")
+                ?: throw Invalid("\"tools\" must be an array of names, e.g. [\"weather\"].")
+            val names = (0 until array.length())
+                .map { array.optString(it).trim() }
+                .filter { it.isNotEmpty() }
+            for (name in names) {
+                if (name !in Tools.names) {
+                    throw Invalid(
+                        "\"$name\" is not a tool this build has.\n" +
+                            "Known tools: ${Tools.names.joinToString(", ")}."
+                    )
+                }
             }
-            else -> throw Invalid("\"weather\" must be true or false.")
+            applied += "tools"
+            JSONArray(names).toString()
         }
 
         val model = text("model", prefs.model)
@@ -431,7 +458,7 @@ object ConfigImporter {
             maxTokens = maxTokens,
             timeoutSeconds = timeoutSeconds,
             allowCleartext = allowCleartext,
-            weather = weather,
+            tools = tools,
             transcribeBaseUrl = transcribeBaseUrl,
             transcribeApiKey = transcribeApiKey,
             transcribePath = transcribePath,

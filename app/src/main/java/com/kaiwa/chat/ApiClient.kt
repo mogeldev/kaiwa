@@ -20,8 +20,8 @@ import javax.net.ssl.SSLException
  * speech-to-text endpoint that voice input posts to.
  *
  * A reply is not always an answer: it can be a request to run a tool instead. [send]
- * handles both, running what was asked for and asking again. [Weather] is the only tool
- * it has, and it is not advertised unless [Prefs.weather] says so.
+ * handles both, running what was asked for and asking again, and [Tools] holds the
+ * handful that exist. None of them are advertised unless [Prefs.tools] names them.
  *
  * Built on HttpURLConnection + org.json deliberately: both ship with Android, so the
  * app carries no networking or JSON dependency at all. On a Snapdragon 210 with 1 GB
@@ -75,10 +75,10 @@ object ApiClient {
      * POST to the configured chat path, running any tool the model asks for on the way.
      *
      * A completion is text in and text out, so a question about the weather has nothing
-     * to draw on. What the model can do is ask: with [Prefs.weather] on, the request
-     * carries the tools the app knows how to run, and a reply of `tool_calls` instead of
-     * text means "run these, then ask me again". That loop is the whole of tool calling
-     * from this end of the wire.
+     * to draw on. What the model can do is ask: with tools named in [Prefs.tools], the
+     * request carries the declarations the app knows how to answer, and a reply of
+     * `tool_calls` instead of text means "run these, then ask me again". That loop is the
+     * whole of tool calling from this end of the wire.
      *
      * The exchange stays out of the conversation: only the question and the final answer
      * are ever saved, so a chat file does not grow a transcript of plumbing the user
@@ -151,18 +151,22 @@ object ApiClient {
         val name = function?.optString("name").orEmpty()
         val arguments = function?.optString("arguments").orEmpty()
 
-        val output = when (name) {
-            Weather.NAME -> {
-                val location = parseObject(arguments).optString("location").trim()
-                if (location.isEmpty()) "No location was given." else Weather.run(location)
-            }
-            else -> "There is no tool called \"$name\"."
-        }
-
         return JSONObject()
             .put("role", "tool")
             .put("tool_call_id", call.optString("id"))
-            .put("content", output)
+            .put("content", Tools.run(name, parseObject(arguments)))
+    }
+
+    /** The tool names the config asks for, as a set. An empty set means no `tools` field. */
+    private fun enabledTools(prefs: Prefs): Set<String> {
+        val array = try {
+            JSONArray(prefs.tools)
+        } catch (e: Exception) {
+            JSONArray()
+        }
+        return (0 until array.length())
+            .mapNotNull { array.optString(it).trim().takeIf { name -> name.isNotEmpty() } }
+            .toSet()
     }
 
     /** GET the configured models path - doubles as a connectivity and credential check. */
@@ -356,10 +360,12 @@ object ApiClient {
         prefs.temperature.toDoubleOrNull()?.let { root.put("temperature", it) }
         prefs.maxTokens.toIntOrNull()?.let { root.put("max_tokens", it) }
 
-        // Off by default, because a provider that does not do tool calling may reject a
-        // request carrying `tools` rather than ignore it.
-        if (prefs.weather) {
-            root.put("tools", JSONArray().put(Weather.declaration()))
+        // Off by default and by config: a provider that does not do tool calling may
+        // reject a request carrying `tools` rather than ignore it, and this app promises
+        // to work with any OpenAI-compatible API.
+        val enabled = enabledTools(prefs)
+        if (enabled.isNotEmpty()) {
+            root.put("tools", Tools.declarations(enabled))
         }
 
         // Provider-specific fields last, so they can override the standard ones.
