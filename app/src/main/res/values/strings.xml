@@ -2,9 +2,10 @@
 <resources>
     <string name="app_name">Kaiwa</string>
 
-    <string name="speaker_you">You</string>
-    <string name="speaker_kaiwa">Kaiwa</string>
-    <string name="speaker_error">Error</string>
+    <!--
+        The transcript has no speaker labels any more: a bubble's side and colour say who
+        is talking, so the only strings left here belong to states rather than to people.
+    -->
     <string name="thinking">Thinking\u2026</string>
 
     <string name="hint_input">Type a message\u2026</string>

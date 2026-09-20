@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Deliberately a Light theme, not DayNight: the transcript uses fixed light
-         backgrounds, so following the system into dark mode would look broken. -->
-    <style name="Theme.Kaiwa" parent="Theme.AppCompat.Light.DarkActionBar">
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary_dark</item>
+    <!--
+        Dark throughout, and not DayNight: the transcript draws its own bubble colours and
+        the sidebar its own surface, so there is nothing here that would improve by
+        following the system between light and dark.
+    -->
+    <style name="Theme.Kaiwa" parent="Theme.AppCompat">
+        <item name="colorPrimary">@color/surface</item>
+        <item name="colorPrimaryDark">@color/kaiwa_bg</item>
         <item name="colorAccent">@color/accent</item>
 
         <item name="android:windowBackground">@color/kaiwa_bg</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
         <!-- The header is a flat bar, so the hairline shadow under it goes. -->
         <item name="android:windowContentOverlay">@null</item>
 
@@ -31,9 +35,9 @@
         dropped for a flat colour: that background is a nine-patch carrying a shadow,
         which is the dated part.
     -->
-    <style name="Kaiwa.ActionBar" parent="Widget.AppCompat.Light.ActionBar.Solid.Inverse">
-        <item name="android:background">@color/primary</item>
-        <item name="background">@color/primary</item>
+    <style name="Kaiwa.ActionBar" parent="Widget.AppCompat.ActionBar.Solid">
+        <item name="android:background">@color/surface</item>
+        <item name="background">@color/surface</item>
         <item name="android:elevation">0dp</item>
         <item name="titleTextStyle">@style/Kaiwa.ActionBar.Title</item>
         <item name="android:titleTextStyle">@style/Kaiwa.ActionBar.Title</item>

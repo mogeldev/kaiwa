@@ -8,15 +8,14 @@ import android.widget.BaseAdapter
 import android.widget.TextView
 
 /**
- * Renders the transcript.
+ * Renders the transcript as bubbles.
  *
  * A plain BaseAdapter over a ListView rather than RecyclerView: on a 1 GB device the
  * built-in widget is lighter and has zero extra dependencies.
  *
- * The row tint says who is speaking - green for the user, plain white for Kaiwa, which
- * is why the assistant's replies read as text on the page rather than as blocks. The
- * speaker label is small and quiet in the layout; this class only picks the tint and
- * the text colour.
+ * Which side a bubble sits on is the only thing that says who is talking, so there is no
+ * speaker label. The user's goes right and blue, Kaiwa's left and grey, and a failure goes
+ * left in red - it is the reply that failed, not the question.
  */
 class ChatAdapter(private val context: Context) : BaseAdapter() {
 
@@ -37,44 +36,49 @@ class ChatAdapter(private val context: Context) : BaseAdapter() {
             ?: LayoutInflater.from(context).inflate(R.layout.item_message, parent, false)
 
         val message = items[position]
-        val who = view.findViewById<TextView>(R.id.textWho)
-        val body = view.findViewById<TextView>(R.id.textBody)
+        val bubble = view.findViewById<TextView>(R.id.textBubble)
+        val spacerStart = view.findViewById<View>(R.id.spacerStart)
+        val spacerEnd = view.findViewById<View>(R.id.spacerEnd)
+
+        // The spacer before the bubble pushes it right for the user; the one after it
+        // pushes it left for Kaiwa. Exactly one is ever visible.
+        val mine = message.isUser
+        spacerStart.visibility = if (mine) View.VISIBLE else View.GONE
+        spacerEnd.visibility = if (mine) View.GONE else View.VISIBLE
 
         when {
             message.pending -> {
-                // A pending row is either the assistant thinking or a voice note still
-                // being transcribed, so the role decides which it is.
-                who.text = context.getString(
-                    if (message.isUser) R.string.speaker_you else R.string.speaker_kaiwa
+                // Either the assistant thinking or a voice note still being transcribed;
+                // the role decides which, and the faded ink says it is not a real reply.
+                bubble.text = context.getString(
+                    if (mine) R.string.transcribing else R.string.thinking
                 )
-                body.text = context.getString(
-                    if (message.isUser) R.string.transcribing else R.string.thinking
+                bubble.setTextColor(
+                    context.getColor(
+                        if (mine) R.color.text_on_bubble_muted else R.color.text_secondary
+                    )
                 )
-                body.setTextColor(context.getColor(R.color.text_muted))
+                bubble.setBackgroundResource(bubbleFor(mine))
             }
+
             message.isError -> {
-                who.text = context.getString(R.string.speaker_error)
-                body.text = message.content
-                body.setTextColor(context.getColor(R.color.text_error))
+                bubble.text = message.content
+                bubble.setTextColor(context.getColor(R.color.text_error))
+                bubble.setBackgroundResource(R.drawable.bg_bubble_error)
             }
-            message.isUser -> {
-                who.text = context.getString(R.string.speaker_you)
-                body.text = message.content
-                body.setTextColor(context.getColor(R.color.text_primary))
-            }
+
             else -> {
-                who.text = context.getString(R.string.speaker_kaiwa)
-                body.text = message.content
-                body.setTextColor(context.getColor(R.color.text_primary))
+                bubble.text = message.content
+                bubble.setTextColor(
+                    context.getColor(if (mine) R.color.text_on_bubble else R.color.text_primary)
+                )
+                bubble.setBackgroundResource(bubbleFor(mine))
             }
         }
 
-        view.setBackgroundColor(context.getColor(when {
-            message.isError -> R.color.error_bg
-            message.isUser -> R.color.user_bg
-            else -> R.color.kaiwa_bg
-        }))
-
         return view
     }
+
+    private fun bubbleFor(mine: Boolean): Int =
+        if (mine) R.drawable.bg_bubble_user else R.drawable.bg_bubble_kaiwa
 }

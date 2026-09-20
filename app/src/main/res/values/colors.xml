@@ -1,46 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--
-        One green, one amber, and a few very light neutrals.
+        Dark, with a steel blue for everything belonging to the user. The palette follows
+        the messaging app the design came from: the page is near-black, chrome sits one
+        step above it, and the two bubble colours carry the only real colour on screen.
 
-        The screen stays mostly white so the text carries it, and the green is only ever
-        a tint rather than a block of colour. Amber is reserved for a single job: showing
-        where the D-pad currently is, which is the only feedback this device can give.
+        Amber survives from the light theme, for one job: showing where the D-pad is. It
+        is deliberately the only warm colour here, so it can never be mistaken for one of
+        the blue surfaces.
     -->
-    <color name="primary">#1C6B47</color>
-    <color name="primary_dark">#10482F</color>
+    <color name="primary">#2C6795</color>
+    <color name="primary_dark">#1B3F5C</color>
     <color name="accent">#FFB74D</color>
 
-    <!-- Surfaces -->
-    <color name="kaiwa_bg">#FFFFFF</color>
-    <color name="user_bg">#EFF5F1</color>
-    <color name="error_bg">#FDECEC</color>
-    <color name="divider">#ECEFED</color>
+    <!-- Surfaces, from the page upwards. -->
+    <color name="kaiwa_bg">#0E1216</color>
+    <color name="surface">#161B21</color>
+    <color name="divider">#242B33</color>
 
-    <!-- Text -->
-    <color name="text_primary">#1A1D1C</color>
-    <color name="text_secondary">#565E5A</color>
-    <color name="text_muted">#8B938F</color>
-    <color name="text_hint">#A9B0AC</color>
-    <color name="text_error">#A6342B</color>
+    <!-- Bubbles. -->
+    <color name="bubble_user">#2C6795</color>
+    <color name="bubble_kaiwa">#242B33</color>
+    <color name="bubble_error">#4A2427</color>
 
-    <!-- Controls: a quiet neutral chip that turns amber when it has focus. -->
-    <color name="control_bg">#F3F5F4</color>
-    <color name="control_border">#E1E5E3</color>
-    <color name="control_glyph_default">#2B3330</color>
+    <!-- Text. -->
+    <color name="text_primary">#E8EDF2</color>
+    <color name="text_secondary">#A9B4C0</color>
+    <color name="text_muted">#8B98A5</color>
+    <color name="text_hint">#6E7B88</color>
+    <color name="text_on_bubble">#FFFFFF</color>
+    <color name="text_on_bubble_muted">#C6DCEA</color>
+    <color name="text_error">#F0A9A2</color>
+
+    <!-- Controls: a raised chip that turns amber the moment it has focus. -->
+    <color name="control_bg">#1E252D</color>
+    <color name="control_border">#2E3741</color>
+    <color name="control_glyph_default">#E8EDF2</color>
     <color name="control_focused">#FFB74D</color>
     <color name="control_focused_border">#DE9A33</color>
     <color name="control_focused_glyph">#1F1808</color>
-    <color name="send_bg">#1C6B47</color>
+    <color name="send_bg">#2C6795</color>
     <color name="send_glyph_default">#FFFFFF</color>
-    <color name="control_bg_disabled">#F8F9F8</color>
-    <color name="control_glyph_disabled">#C6CCC9</color>
-    <color name="send_bg_disabled">#AAC7B8</color>
-    <color name="send_glyph_disabled">#ECF3EF</color>
+    <color name="control_bg_disabled">#191F26</color>
+    <color name="control_glyph_disabled">#4C5661</color>
+    <color name="send_bg_disabled">#2B4A63</color>
+    <color name="send_glyph_disabled">#7E8B98</color>
 
     <!--
-        The keypad navigation highlight in the chat list. Semi-transparent on purpose:
-        it is drawn over the tinted rows, so the text has to show through it.
+        The keypad highlight in the chat list. Semi-transparent so it tints the row under
+        it rather than replacing it.
     -->
-    <color name="list_selector">#66FFB74D</color>
+    <color name="list_selector">#59FFB74D</color>
 </resources>

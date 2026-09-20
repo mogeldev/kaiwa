@@ -12,12 +12,12 @@ constraints rather than squeezed into them afterwards.
 
 ```
 ┌──────────────────────────────────────────────┐
-│                                       │  K   │
-│  You                                  │  a   │
-│  alice msg                            │  i   │
-│                                       │  w   │
-│  Kaiwa                                │  a   │
-│  reply a                              │      │
+│                         ╭───────────╮ │  K   │
+│                         │ alice msg │ │  a   │
+│                         ╰───────────╯ │  i   │
+│ ╭─────────╮                           │  w   │
+│ │ reply a │                           │  a   │
+│ ╰─────────╯                           │      │
 │                                       │  +   │
 │                                       │  💬  │
 │                                       │  ⋮   │
@@ -31,10 +31,10 @@ constraints rather than squeezed into them afterwards.
 ```
 
 There is no action bar on this screen at all. The header moved into the sidebar and turned on
-its side: the app name runs down the green spine, and under it sit the three actions that
-used to be action-bar items - **+** for a new chat, **💬** for the chat list, and **⋮** for the
+its side: the app name runs down the sidebar, and under it sit the three actions that used to
+be action-bar items - **+** for a new chat, **💬** for the chat list, and **⋮** for the
 overflow holding Settings and the config import. The transcript therefore gets the full
-height of the screen, and the green is a band down the side rather than a band across the top.
+height of the screen, and the chrome is a band down the side rather than a band across the top.
 
 That also fixes a real problem. Action-bar items cannot take focus on a screen the platform
 considers touch-capable, so `UP` from the message box did nothing at all on the emulator.
@@ -42,20 +42,27 @@ Buttons in a sidebar have no such trouble, so these three behave identically eve
 
 The three screens that keep an action bar have it set **much slimmer than the platform's
 56dp** - `Theme.Kaiwa` overrides `actionBarSize` with `@dimen/action_bar_height` (28dp) -
-because at 56dp it was a lot of empty green for one title. 28dp is the floor: asked for less,
-the bar shrinks quite happily, but a 20sp title's descenders get clipped, which is how the
-floor was found.
+because at 56dp it was a lot of empty chrome for one title. 28dp is the floor: asked for
+less, the bar shrinks quite happily, but a 20sp title's descenders get clipped, which is how
+the floor was found.
 
 The message box beneath the transcript is a filled rounded field rather than the platform's
 underline: one 14sp line with `@dimen/control_height` (34dp) holding it open, 12dp of side
 padding, and space around it instead of a divider across the screen. The `EditText`'s own
 padding had been making it 45dp.
 
-The look is flat on purpose. Amber means exactly one thing - where the D-pad is - and messages
-are tinted rather than boxed: green behind the user's words, plain white behind Kaiwa's,
-which is why replies read as text on the page rather than as blocks. The controls and the
-message box share one corner radius and one focus style, declared once in `Kaiwa.Control` and
-driven by state lists in `res/color`. Every colour is in `colors.xml`.
+The palette is dark and the blue belongs to the user. Messages are bubbles: the user's pushed
+right in steel blue, Kaiwa's left in grey, and the side is the only thing that says who is
+talking - there are no speaker labels, and no timestamps either, because `Message` has never
+carried one. Each bubble draws the corner nearest the edge it sits against tighter than the
+rest, which reads as a tail without needing a custom path, and a bubble is a `TextView`
+rather than a container because `maxWidth` - the thing that stops a long reply filling the
+screen - is a `TextView` attribute.
+
+Amber survives from the light theme with exactly one job: showing where the D-pad is. It is
+deliberately the only warm colour in the palette, so it can never be mistaken for a surface.
+The controls and the message box share one corner radius and one focus style, declared once
+in `Kaiwa.Control` and driven by state lists in `res/color`. Every colour is in `colors.xml`.
 
 Labels are symbols because words do not fit. The sidebar is deliberately narrow -
 `@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send" wrapped
@@ -638,7 +645,7 @@ Kaiwa/
     └── res/
         ├── layout/{activity_main,activity_welcome,activity_chat_list,
         │           activity_settings,item_message,item_chat}.xml
-        ├── drawable/              # the flat chips: controls, Send, the box, a list row
+        ├── drawable/              # chips, the message box, row and bubble shapes
         ├── color/                 # glyph state lists, so amber focus flips the ink
         ├── menu/overflow.xml      # the sidebar's ⋮; this screen has no action bar
         └── values/{strings,colors,themes,dimens}.xml

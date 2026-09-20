@@ -1,35 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    One message. The rows are full width rather than bubbles: at 276dp of transcript the
-    side insets a bubble needs cost more than they are worth, and Kaiwa's replies are
-    long. The speaker label is carried small and quiet above the text, and the tint
-    behind the row says who is talking.
+    One message, as a bubble: the user's pushed right and blue, Kaiwa's left and grey. The
+    side is all that says who is talking, which is why there is no speaker label here.
+
+    Two weighted spacers share the row and the adapter hides one of them - hiding the
+    leading spacer leaves the bubble at the left, hiding the trailing one puts it right.
+    Two layouts would do the same thing for no gain on a list this short.
+
+    The bubble is a TextView rather than a container because maxWidth, the thing that stops
+    a long reply from filling the screen, is a TextView attribute.
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingLeft="14dp"
-    android:paddingRight="14dp"
-    android:paddingTop="10dp"
-    android:paddingBottom="10dp">
+    android:orientation="horizontal"
+    android:paddingLeft="12dp"
+    android:paddingTop="4dp"
+    android:paddingRight="12dp"
+    android:paddingBottom="4dp">
+
+    <Space
+        android:id="@+id/spacerStart"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_weight="1" />
 
     <TextView
-        android:id="@+id/textWho"
-        android:layout_width="match_parent"
+        android:id="@+id/textBubble"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:letterSpacing="0.08"
-        android:textAllCaps="true"
-        android:textColor="@color/text_muted"
-        android:textSize="10sp" />
-
-    <TextView
-        android:id="@+id/textBody"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:lineSpacingMultiplier="1.15"
+        android:lineSpacingMultiplier="1.12"
+        android:maxWidth="232dp"
+        android:paddingLeft="14dp"
+        android:paddingTop="9dp"
+        android:paddingRight="14dp"
+        android:paddingBottom="9dp"
         android:textColor="@color/text_primary"
         android:textSize="15sp" />
 
+    <Space
+        android:id="@+id/spacerEnd"
+        android:layout_width="0dp"
+        android:layout_height="1dp"
+        android:layout_weight="1" />
 </LinearLayout>
