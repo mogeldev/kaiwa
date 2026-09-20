@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    First run only. Deliberately small: a greeting, then the three ways out - import a
-    config, re-import the last one, or type a key in by hand.
+    First run only. Deliberately small: a greeting, then the two ways out - import a
+    config file, or type a key in by hand.
 -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
@@ -44,12 +44,6 @@
 
             <requestFocus />
         </Button>
-
-        <Button
-            android:id="@+id/buttonReimport"
-            style="@style/Kaiwa.Button"
-            android:text="@string/reimport_config"
-            android:visibility="gone" />
 
         <Button
             android:id="@+id/buttonSettings"

@@ -198,7 +198,7 @@ user is never dropped onto a form that wants a 35-character key typed on a numer
 
 ```
 ┌────────────────────────────────────────┐
-│ Kaiwa                                  │  header = the action bar, same 32dp
+│ Kaiwa                                  │  header = the action bar, same 28dp
 ├────────────────────────────────────────┤
 │ Hello.                                 │
 │                                        │
@@ -212,16 +212,13 @@ user is never dropped onto a form that wants a 35-character key typed on a numer
 │ │        Import config file…         │ │  ← the point of the screen
 │ └────────────────────────────────────┘ │
 │ ┌────────────────────────────────────┐ │
-│ │        Re-import last file         │ │  only once something has been imported
-│ └────────────────────────────────────┘ │
-│ ┌────────────────────────────────────┐ │
 │ │      Enter settings manually       │ │  for a key typed by hand
 │ └────────────────────────────────────┘ │
 └────────────────────────────────────────┘
 ```
 
 Importing here goes through exactly the same picker and the same `ConfigImporter` as
-**MENU -> Import config** on the chat screen, and shows the same report.
+**⋮ -> Import config…** on the chat screen, and shows the same report.
 
 The screen leaves as soon as `isConfigured` becomes true - after a successful import whose
 report is dismissed, or on returning from Settings with a key typed in. It is not a
@@ -234,7 +231,7 @@ case says so in the status line under the buttons.
 ## Configuring by file
 
 Every setting can be set from a JSON file instead of the keypad. The file is read only
-when you choose **MENU -> Import config**; nothing happens automatically.
+when you choose **⋮ -> Import config…**; nothing happens automatically.
 
 ### How to import
 
@@ -245,16 +242,14 @@ when you choose **MENU -> Import config**; nothing happens automatically.
    adb push config.json /sdcard/Download/config.json
    ```
 
-3. In Kaiwa choose **MENU -> Import config...**, then pick the file in the system picker.
+3. In Kaiwa choose **⋮ -> Import config…**, then pick the file in the system picker.
    On a brand-new install that import is instead the first button on the welcome screen,
    which is the same picker and the same import.
 
 The file is read only when you ask; nothing is imported on startup.
 
-**MENU -> Re-import last file** re-reads the same document without going through the
-picker again, which is the point when the picker has to be driven with four arrow keys.
-It appears only once something has been imported. Overwriting the file on the PC and
-pushing it again is enough - the remembered location resolves to the new contents.
+There is no "import again" shortcut. Importing a second time means going back through the
+picker, which remembers the folder rather than the file.
 
 The picker is the stock one (`com.android.documentsui`); it is D-pad focusable on this
 handset, and `Download` is four presses down from the top level.

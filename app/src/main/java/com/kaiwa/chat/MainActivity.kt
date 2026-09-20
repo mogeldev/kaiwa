@@ -3,7 +3,6 @@ package com.kaiwa.chat
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -22,10 +21,11 @@ import com.kaiwa.chat.databinding.ActivityMainBinding
 
 /**
  * The chat screen: the transcript with the input box beneath it on the left, and the
- * transcript controls down the right-hand edge.
+ * sidebar down the right-hand edge.
  *
- * The header is the stock action bar. It shows the app name, a "+" for a new chat and a
- * chat-list symbol; the open chat's name lives in the chat list rather than up there.
+ * The sidebar carries the whole header - the app name turned on its side, then a "+" for a
+ * new chat, the chat-list symbol, and the overflow. The open chat's name lives in the chat
+ * list rather than up there.
  *
  * A new install never sees this screen until it is configured - onCreate hands over to
  * [WelcomeActivity] first.
@@ -72,7 +72,6 @@ class MainActivity : AppCompatActivity() {
             if (uri == null) {
                 Toast.makeText(this, R.string.import_cancelled, Toast.LENGTH_SHORT).show()
             } else {
-                ConfigImporter.rememberDocument(this, uri, prefs)
                 showReport(ConfigImporter.importFromUri(this, uri, prefs))
             }
         }
@@ -178,13 +177,11 @@ class MainActivity : AppCompatActivity() {
     private fun showOverflow() {
         val popup = PopupMenu(this, binding.buttonOverflow)
         popup.menuInflater.inflate(R.menu.overflow, popup.menu)
-        // "Re-import last file" only makes sense once a file has been chosen.
-        popup.menu.findItem(R.id.action_reimport)?.isVisible = prefs.lastConfigUri.isNotBlank()
         popup.setOnMenuItemClickListener { onOptionsItemSelected(it) }
         popup.show()
     }
 
-    /** The overflow's three actions; the sidebar's buttons have their own listeners. */
+    /** The overflow's two actions; the sidebar's buttons have their own listeners. */
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
         R.id.action_settings -> {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -192,10 +189,6 @@ class MainActivity : AppCompatActivity() {
         }
         R.id.action_import -> {
             pickConfig.launch(arrayOf("*/*"))
-            true
-        }
-        R.id.action_reimport -> {
-            reimportLast()
             true
         }
         else -> super.onOptionsItemSelected(item)
@@ -288,15 +281,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---- config import ----
-
-    private fun reimportLast() {
-        val stored = prefs.lastConfigUri
-        if (stored.isBlank()) {
-            pickConfig.launch(arrayOf("*/*"))
-            return
-        }
-        showReport(ConfigImporter.importFromUri(this, Uri.parse(stored), prefs))
-    }
 
     private fun showReport(report: ConfigImporter.Report) {
         AlertDialog.Builder(this)

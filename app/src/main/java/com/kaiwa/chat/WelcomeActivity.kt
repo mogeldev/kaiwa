@@ -1,7 +1,6 @@
 package com.kaiwa.chat
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -41,7 +40,6 @@ class WelcomeActivity : AppCompatActivity() {
             if (uri == null) {
                 Toast.makeText(this, R.string.import_cancelled, Toast.LENGTH_SHORT).show()
             } else {
-                ConfigImporter.rememberDocument(this, uri, prefs)
                 showReport(ConfigImporter.importFromUri(this, uri, prefs))
             }
         }
@@ -52,11 +50,8 @@ class WelcomeActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         prefs = Prefs(this)
-        binding.buttonReimport.visibility =
-            if (prefs.lastConfigUri.isBlank()) View.GONE else View.VISIBLE
 
         binding.buttonImport.setOnClickListener { pickConfig.launch(arrayOf("*/*")) }
-        binding.buttonReimport.setOnClickListener { reimportLast() }
         binding.buttonSettings.setOnClickListener {
             // A key typed by hand is setup too, so coming back may be the last step.
             returningFromSettings = true
@@ -70,15 +65,6 @@ class WelcomeActivity : AppCompatActivity() {
             returningFromSettings = false
             if (prefs.isConfigured) startChatting()
         }
-    }
-
-    private fun reimportLast() {
-        val stored = prefs.lastConfigUri
-        if (stored.isBlank()) {
-            pickConfig.launch(arrayOf("*/*"))
-            return
-        }
-        showReport(ConfigImporter.importFromUri(this, Uri.parse(stored), prefs))
     }
 
     /**
@@ -103,7 +89,6 @@ class WelcomeActivity : AppCompatActivity() {
     private fun showStillUnconfigured() {
         binding.textWelcomeStatus.text = getString(R.string.welcome_still_unconfigured)
         binding.textWelcomeStatus.visibility = View.VISIBLE
-        binding.buttonReimport.visibility = View.VISIBLE
     }
 
     /** Hands over to the chat screen and gets out of the back stack while doing it. */

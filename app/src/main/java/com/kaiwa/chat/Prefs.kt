@@ -165,17 +165,6 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putString(KEY_ACTIVE_CHAT_ID, value).apply()
 
     /**
-     * The document last imported from, so "Re-import last file" can skip the picker.
-     *
-     * Stored as a string: a Storage Access Framework URI stays valid across restarts as
-     * long as the read grant was taken, and an unusable one is reported by the importer
-     * rather than crashing here.
-     */
-    var lastConfigUri: String
-        get() = sp.getString(KEY_LAST_CONFIG_URI, "").orEmpty()
-        set(value) = sp.edit().putString(KEY_LAST_CONFIG_URI, value).apply()
-
-    /**
      * A blank key is tolerated only for cleartext (local) endpoints, which normally
      * do not use one. Everything else still has to be given a key.
      */
@@ -226,7 +215,6 @@ class Prefs(context: Context) {
         private const val KEY_TRANSCRIBE_SCHEME = "transcribe_scheme"
         private const val KEY_TRANSCRIBE_FIELD = "transcribe_field"
         private const val KEY_TRANSCRIBE_TIMEOUT_SECONDS = "transcribe_timeout_seconds"
-        private const val KEY_LAST_CONFIG_URI = "last_config_uri"
         private const val KEY_ACTIVE_CHAT_ID = "active_chat_id"
     }
 }

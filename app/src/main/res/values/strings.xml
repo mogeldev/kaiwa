@@ -48,7 +48,6 @@
     <string name="mic_nothing_recorded">Nothing was recorded.</string>
     <string name="mic_nothing_transcribed">No speech was recognised. Try again.</string>
     <string name="import_config">Import config\u2026</string>
-    <string name="reimport_config">Re-import last file</string>
     <string name="import_cancelled">Import cancelled.</string>
     <string name="clear_conversation">Clear conversation</string>
     <string name="cleared">Conversation cleared.</string>

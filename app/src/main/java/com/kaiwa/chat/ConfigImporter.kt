@@ -1,7 +1,6 @@
 package com.kaiwa.chat
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import org.json.JSONObject
@@ -81,26 +80,6 @@ object ConfigImporter {
             // Fall through to the URI itself.
         }
         return uri.lastPathSegment ?: "the selected file"
-    }
-
-    /**
-     * Keeps a lasting read grant on the document that was just chosen, and remembers where
-     * it was, so "Re-import last file" can skip the picker - which matters when the picker
-     * has to be driven with four arrow keys.
-     *
-     * A provider that offers no persistable grant is not an error: the import has already
-     * read the stream by this point, and only the shortcut is lost.
-     */
-    fun rememberDocument(context: Context, uri: Uri, prefs: Prefs) {
-        try {
-            context.contentResolver.takePersistableUriPermission(
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } catch (e: Exception) {
-            // Fall through: the import worked, the shortcut did not.
-        }
-        prefs.lastConfigUri = uri.toString()
     }
 
     /** Reads at most [MAX_BYTES], returning null when the file is bigger than that. */
