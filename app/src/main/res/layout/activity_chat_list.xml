@@ -1,48 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+    Chats, one row each, with the Delete for each one inside its own row. There is no
+    bottom bar: a new chat is made from the sidebar's "+" on the chat screen, which
+    switches straight into it anyway.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/kaiwa_bg"
     android:orientation="vertical">
 
+    <!--
+        The list itself is deliberately not focusable, and its rows are: a ListView that
+        holds focus keeps the D-pad to itself for moving its own selection, which leaves
+        the rows - and the Delete inside each one - unreachable. With the list out of the
+        way, the arrows move between rows and Right moves into the Delete.
+    -->
     <ListView
         android:id="@+id/listChats"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
+        android:descendantFocusability="afterDescendants"
         android:divider="@color/divider"
         android:dividerHeight="1dp"
-        android:listSelector="@color/list_selector" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="@color/kaiwa_bg"
-        android:orientation="horizontal"
-        android:paddingLeft="12dp"
-        android:paddingRight="12dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
-
-        <!-- A symbol rather than "New chat": icons keep the row short. -->
-        <Button
-            android:id="@+id/buttonNewChat"
-            style="@style/Kaiwa.Button.Primary"
-            android:layout_width="64dp"
-            android:layout_marginTop="0dp"
-            android:text="@string/action_new_chat"
-            android:textSize="18sp" />
-
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
-        <Button
-            android:id="@+id/buttonDelete"
-            style="@style/Kaiwa.Button"
-            android:layout_width="wrap_content"
-            android:layout_marginTop="0dp"
-            android:text="@string/action_delete" />
-    </LinearLayout>
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:listSelector="@android:color/transparent" />
 </LinearLayout>

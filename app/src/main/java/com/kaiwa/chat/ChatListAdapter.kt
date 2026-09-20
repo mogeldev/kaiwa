@@ -7,18 +7,26 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
+import android.widget.Button
 import android.widget.TextView
 
 /**
  * Renders the chat list. Same plain BaseAdapter approach as the transcript: no
  * RecyclerView dependency on a 1 GB device.
  *
- * Rows deliberately have **no background colour**. A ListView draws its selector before
- * its children, so an opaque row background paints over the highlight and keypad
- * navigation becomes invisible. The open chat is marked with bold text instead, which
- * does not fight the selector.
+ * Each row carries its own Delete, and the row itself takes the click that opens a chat.
+ * That is not the usual ListView arrangement - normally a focusable Delete inside a row
+ * swallows the item click, and the list's own selector stops drawing - but it is the one
+ * that leaves every action reachable from a keypad. The highlight lives on the row for the
+ * same reason; see `bg_row`.
+ *
+ * The open chat is also marked in bold, which does not fight the highlight.
  */
-class ChatListAdapter(private val context: Context) : BaseAdapter() {
+class ChatListAdapter(
+    private val context: Context,
+    private val onOpen: (ChatMeta) -> Unit,
+    private val onDelete: (ChatMeta) -> Unit
+) : BaseAdapter() {
 
     private val items = mutableListOf<ChatMeta>()
 
@@ -42,6 +50,7 @@ class ChatListAdapter(private val context: Context) : BaseAdapter() {
         val chat = items[position]
         val title = view.findViewById<TextView>(R.id.textChatTitle)
         val whenText = view.findViewById<TextView>(R.id.textChatWhen)
+        val delete = view.findViewById<Button>(R.id.buttonRowDelete)
 
         title.text = chat.title
         title.setTypeface(null, if (chat.id == activeId) Typeface.BOLD else Typeface.NORMAL)
@@ -50,6 +59,10 @@ class ChatListAdapter(private val context: Context) : BaseAdapter() {
             System.currentTimeMillis(),
             DateUtils.MINUTE_IN_MILLIS
         )
+
+        // Both rebound on every pass, since a recycled view may be showing another chat.
+        view.setOnClickListener { onOpen(chat) }
+        delete.setOnClickListener { onDelete(chat) }
 
         return view
     }

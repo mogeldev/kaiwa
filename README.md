@@ -69,8 +69,9 @@ stops one - because the column is narrow and there is nowhere for a second contr
 
 ## What it does
 
-- **Any number of chats.** Switch, create and delete them from a list. Each takes its name
-  from the first message sent, so a title never has to be typed on a numeric keypad.
+- **Any number of chats.** Switch and delete them from the list - each row has its own
+  Delete - and start a new one from the sidebar's **+**. Every chat takes its name from the
+  first message sent, so a title never has to be typed on a numeric keypad.
 - **The green SEND key sends.** `ENTER` sends too, while the input has focus.
 - **Voice input.** The 🎤 button records, a speech-to-text endpoint transcribes it, and the
   words go straight out as a message - no typing at all. See [Voice input](#voice-input).
@@ -375,11 +376,20 @@ with it in that form.
 
 | Action | Where |
 | --- | --- |
-| Switch, create, delete | the 💬 symbol in the header |
+| Switch | 💬 in the sidebar, then pick a row |
+| Create | + in the sidebar, which opens the new chat directly |
+| Delete | the Delete on the chat's own row |
 | Name | automatic, from the first message sent |
 
 A chat takes its name from the first user message, trimmed to 38 characters, so a title
 never has to be typed on a numeric keypad. It stays "New chat" until it has one.
+
+The list has no bottom bar and nothing to select: every row carries its own Delete, and the
+row itself is what opens the chat. That costs the usual `ListView` behaviour - a row holding
+a focusable button stops delivering item clicks, and the list stops drawing its selector -
+so the row takes the highlight instead, and `ChatListActivity.dispatchKeyEvent` moves focus
+itself, because a `ListView` keeps Up and Down for moving its own selection. Up and down step
+between rows, right steps into that row's Delete, and left steps back out.
 
 Storage is an index plus one file per chat, not a single document:
 
@@ -628,7 +638,7 @@ Kaiwa/
     └── res/
         ├── layout/{activity_main,activity_welcome,activity_chat_list,
         │           activity_settings,item_message,item_chat}.xml
-        ├── drawable/              # bg_control, bg_send, bg_input: the flat chips
+        ├── drawable/              # the flat chips: controls, Send, the box, a list row
         ├── color/                 # glyph state lists, so amber focus flips the ink
         ├── menu/overflow.xml      # the sidebar's ⋮; this screen has no action bar
         └── values/{strings,colors,themes,dimens}.xml
