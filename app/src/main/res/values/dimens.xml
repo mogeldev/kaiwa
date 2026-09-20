@@ -19,6 +19,12 @@
     <!-- One height for every control in that column, so the stack reads as a set. -->
     <dimen name="control_height">34dp</dimen>
 
+    <!--
+        The rotated app name at the top of the sidebar. A 16sp "Kaiwa" is roughly this
+        wide upright, so turned on its side it needs that much of the column's height.
+    -->
+    <dimen name="side_title_height">56dp</dimen>
+
     <!-- Shared by the controls and the message box, so the screen has one corner. -->
     <dimen name="corner_radius">8dp</dimen>
 </resources>

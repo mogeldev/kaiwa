@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Glyph colour for the sidebar actions: white on the green spine, dark ink once the
+    amber focus fill lands underneath them.
+-->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:color="@color/control_focused_glyph" android:state_focused="true" />
+    <item android:color="@color/control_focused_glyph" android:state_pressed="true" />
+    <item android:color="@android:color/white" />
+</selector>

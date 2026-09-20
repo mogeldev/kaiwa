@@ -78,6 +78,27 @@
         <item name="android:textColor">@color/send_glyph</item>
     </style>
 
+    <!--
+        The three actions at the top of the sidebar. Same size and focus behaviour as the
+        controls below them, but bare: they sit on the green spine rather than on the
+        page, so a chip behind them would read as a second header.
+    -->
+    <style name="Kaiwa.Control.OnPrimary" parent="Kaiwa.Control">
+        <item name="android:background">@drawable/bg_control_primary</item>
+        <item name="android:textColor">@color/control_glyph_primary</item>
+    </style>
+
+    <!--
+        The chat screen has no action bar. Its title and its three actions live in the
+        sidebar instead, which hands the transcript the 28dp the bar used to occupy and
+        turns the actions into ordinary buttons the D-pad can reach on any hardware. The
+        other screens keep their bar, because all they carry is a title.
+    -->
+    <style name="Theme.Kaiwa.NoActionBar" parent="Theme.Kaiwa">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+    </style>
+
     <!-- A full-width form button, for the screens that are not the chat. -->
     <style name="Kaiwa.Button" parent="Widget.AppCompat.Button">
         <item name="android:layout_width">match_parent</item>

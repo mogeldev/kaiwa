@@ -30,6 +30,8 @@
     <string name="chat_deleted">Chat deleted.</string>
     <string name="scroll_up">\u25B2</string>
     <string name="scroll_down">\u25BC</string>
+    <!-- A vertical ellipsis, for the sidebar's overflow action. -->
+    <string name="action_more">\u22EE</string>
     <!--
         Voice input. The labels are symbols for the same reason as the rest: the
         right-hand column is narrow. The stop glyph is a geometric shape (U+25A0)

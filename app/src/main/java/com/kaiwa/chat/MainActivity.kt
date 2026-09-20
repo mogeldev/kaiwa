@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
-import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +16,7 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import com.kaiwa.chat.databinding.ActivityMainBinding
 
@@ -113,6 +113,17 @@ class MainActivity : AppCompatActivity() {
         binding.buttonScrollDown.setOnClickListener { scrollTranscript(1) }
         binding.buttonMic.setOnClickListener { toggleRecording() }
 
+        // The three actions that used to be action-bar items. They are ordinary buttons
+        // now, at the top of the sidebar.
+        binding.buttonNewChat.setOnClickListener {
+            // Straight into a fresh chat, with no detour through the chat list.
+            openChat(ChatStore.createChat(this).id)
+        }
+        binding.buttonChats.setOnClickListener {
+            startActivity(Intent(this, ChatListActivity::class.java))
+        }
+        binding.buttonOverflow.setOnClickListener { showOverflow() }
+
         // Send straight from the keyboard/IME without reaching for the button.
         binding.editInput.setOnEditorActionListener { _, actionId, event ->
             val fromIme = actionId == EditorInfo.IME_ACTION_SEND
@@ -159,27 +170,22 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.main, menu)
-        return true
+    /**
+     * The ⋮ in the sidebar. This screen has no action bar, so its overflow is a PopupMenu
+     * anchored to that button rather than the platform's own - which also means the D-pad
+     * can reach it, as it never could an action-bar item.
+     */
+    private fun showOverflow() {
+        val popup = PopupMenu(this, binding.buttonOverflow)
+        popup.menuInflater.inflate(R.menu.overflow, popup.menu)
+        // "Re-import last file" only makes sense once a file has been chosen.
+        popup.menu.findItem(R.id.action_reimport)?.isVisible = prefs.lastConfigUri.isNotBlank()
+        popup.setOnMenuItemClickListener { onOptionsItemSelected(it) }
+        popup.show()
     }
 
-    /** "Re-import last file" only makes sense once a file has been chosen. */
-    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
-        menu.findItem(R.id.action_reimport)?.isVisible = prefs.lastConfigUri.isNotBlank()
-        return super.onPrepareOptionsMenu(menu)
-    }
-
+    /** The overflow's three actions; the sidebar's buttons have their own listeners. */
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-        R.id.action_new_chat -> {
-            // Straight into a fresh chat, with no detour through the chat list.
-            openChat(ChatStore.createChat(this).id)
-            true
-        }
-        R.id.action_chats -> {
-            startActivity(Intent(this, ChatListActivity::class.java))
-            true
-        }
         R.id.action_settings -> {
             startActivity(Intent(this, SettingsActivity::class.java))
             true
@@ -215,25 +221,21 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
 
+            // Some hardware has a MENU key and some does not; where it exists it opens
+            // the same overflow as the sidebar's ⋮.
+            if (event.keyCode == KeyEvent.KEYCODE_MENU) {
+                showOverflow()
+                return true
+            }
+
             if (currentFocus === binding.editInput) {
                 when (event.keyCode) {
                     // The transcript is deliberately not a focus target - it is read,
-                    // not navigated - so up goes straight to the header rather than into
-                    // the messages. Focus search would otherwise land on the overflow
-                    // button at the far right instead of on Chats.
+                    // not navigated - so up goes straight to the top of the sidebar.
+                    // Focus search would otherwise pick the microphone, since the
+                    // buttons sit beside the box rather than above it.
                     KeyEvent.KEYCODE_DPAD_UP -> {
-                        // Straight to Chats, rather than to whatever the framework's
-                        // search finds - which is the microphone, since the buttons sit
-                        // beside the box rather than above it.
-                        //
-                        // requestFocus() is refused when the platform considers the
-                        // screen touch-capable. It is on the emulator, and it is not on
-                        // this handset, so on the emulator this falls back to the
-                        // framework's search rather than leaving the key doing nothing.
-                        val chats = findViewById<View>(R.id.action_chats)
-                        if (chats == null || !chats.requestFocus()) {
-                            binding.editInput.focusSearch(View.FOCUS_UP)?.requestFocus()
-                        }
+                        binding.buttonChats.requestFocus()
                         return true
                     }
                     KeyEvent.KEYCODE_DPAD_DOWN -> {

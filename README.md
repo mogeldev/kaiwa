@@ -12,53 +12,55 @@ constraints rather than squeezed into them afterwards.
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Kaiwa                                  +  💬 │
-├───────────────────────────────────────┬──────┤
-│  You                                  │      │
-│  alice msg                            │      │
-│                                       │      │
-│  Kaiwa                                │      │
+│                                       │  K   │
+│  You                                  │  a   │
+│  alice msg                            │  i   │
+│                                       │  w   │
+│  Kaiwa                                │  a   │
 │  reply a                              │      │
+│                                       │  +   │
+│                                       │  💬  │
+│                                       │  ⋮   │
 │                                       │      │
-├───────────────────────────────────────┼──────┤
 │                                       │  ▲   │
-├───────────────────────────────────────┼──────┤
 │                                       │  ▼   │
-├───────────────────────────────────────┼──────┤
 │                                       │  🎤  │
 ├───────────────────────────────────────┼──────┤
 │ [ Type a message… ]                   │  ▶   │
 └───────────────────────────────────────┴──────┘
 ```
 
-The header is the action bar rather than a custom row: it already occupies that position, so
-a second bar would cost a whole header's worth of an 854px screen for nothing. It is also set
-**much slimmer than the platform's 56dp** - `Theme.Kaiwa` overrides `actionBarSize` with
-`@dimen/action_bar_height` (32dp) - because at 56dp it was a lot of empty green for one word,
-and every dp given back is a line of transcript. 32dp is the floor: asked for less, the bar
-shrinks quite happily but the 20sp title's descenders get clipped, which is how the floor was
-found.
+There is no action bar on this screen at all. The header moved into the sidebar and turned on
+its side: the app name runs down the green spine, and under it sit the three actions that
+used to be action-bar items - **+** for a new chat, **💬** for the chat list, and **⋮** for the
+overflow holding Settings and the config import. The transcript therefore gets the full
+height of the screen, and the green is a band down the side rather than a band across the top.
+
+That also fixes a real problem. Action-bar items cannot take focus on a screen the platform
+considers touch-capable, so `UP` from the message box did nothing at all on the emulator.
+Buttons in a sidebar have no such trouble, so these three behave identically everywhere.
+
+The three screens that keep an action bar have it set **much slimmer than the platform's
+56dp** - `Theme.Kaiwa` overrides `actionBarSize` with `@dimen/action_bar_height` (28dp) -
+because at 56dp it was a lot of empty green for one title. 28dp is the floor: asked for less,
+the bar shrinks quite happily, but a 20sp title's descenders get clipped, which is how the
+floor was found.
 
 The message box beneath the transcript is a filled rounded field rather than the platform's
-underline: one 14sp line with `@dimen/control_height` (32dp) holding it open, 12dp of side
+underline: one 14sp line with `@dimen/control_height` (34dp) holding it open, 12dp of side
 padding, and space around it instead of a divider across the screen. The `EditText`'s own
 padding had been making it 45dp.
 
-It shows the **app name** plus two symbols - **+** starts a new chat, **💬** opens the chat
-list - with everything else in the overflow. That is what keeps it readable at 320dp. The
-open chat's name is deliberately *not* in the header; it appears in the chat list instead.
+The look is flat on purpose. Amber means exactly one thing - where the D-pad is - and messages
+are tinted rather than boxed: green behind the user's words, plain white behind Kaiwa's,
+which is why replies read as text on the page rather than as blocks. The controls and the
+message box share one corner radius and one focus style, declared once in `Kaiwa.Control` and
+driven by state lists in `res/color`. Every colour is in `colors.xml`.
 
-The look is flat on purpose. The header is one colour with its shadow dropped, amber means
-exactly one thing - where the D-pad is - and messages are tinted rather than boxed: green
-behind the user's words, plain white behind Kaiwa's, which is why replies read as text on the
-page rather than as blocks. The controls and the message box share one corner radius and one
-focus style, declared once in `Kaiwa.Control` and driven by state lists in `res/color`.
-Every colour is in `colors.xml`.
-
-Labels are symbols because words do not fit. The right-hand column is deliberately narrow -
-`@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send"
-wrapped onto two lines at the width it used to be. The buttons also zero `minWidth`, because
-the platform default is 88dp and would drag the column out to it.
+Labels are symbols because words do not fit. The sidebar is deliberately narrow -
+`@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send" wrapped
+onto two lines at the width it used to be. The buttons also zero `minWidth`, because the
+platform default is 88dp and would drag the column out to it.
 
 The **microphone** records a voice note, has it transcribed, and sends the words to the chat
 API as if they had been typed. It is one button with two jobs - it starts a recording and it
@@ -173,19 +175,18 @@ at once it always names its target:
 The emulator cannot reproduce the Kyocera data restriction, TT9, or the absence of a
 touchscreen, so those still have to be checked on the handset.
 
-The last of those has a consequence that bites during development rather than merely capping
-fidelity: **the header's action items cannot take focus on the emulator.** A focused
-`EditText` consumes the arrow keys, so `MainActivity` moves focus itself, and the framework
-refuses `requestFocus()` on an `ActionMenuItemView` when it considers the screen
-touch-capable. It does on the emulator, and does not on this handset. So `+` and `💬` are
-simply unreachable there, and `UP` from the message box falls through to the microphone.
-Two ways around it:
+The last of those used to bite during development rather than merely capping fidelity:
+action-bar items cannot take focus on a screen the platform considers touch-capable, so the
+chat screen's `+` and `💬` were unreachable there and `UP` from the message box did nothing.
+That is now fixed at the root rather than worked around - those actions are ordinary buttons
+in the sidebar, and a sidebar is a plain focusable column - so the emulator reaches them like
+any other control.
+
+`KEYCODE_MENU` still opens the overflow, and a debug build can still jump straight to the
+other activities, which is quicker than driving the list:
 
 ```powershell
-# Settings, via the overflow - KEYCODE_MENU opens it without going through the header
 adb shell input keyevent KEYCODE_MENU
-
-# The other activities, which a debug build can start as its own uid
 adb shell run-as com.kaiwa.chat.debug am start --user 0 -n com.kaiwa.chat.debug/com.kaiwa.chat.ChatListActivity
 ```
 
@@ -542,15 +543,14 @@ the moment you start typing. `MainActivity.dispatchKeyEvent` therefore moves foc
 
 | When focus is | Key | Result |
 | --- | --- | --- |
-| the input | `UP` | the header (Chats), on hardware whose action bar will take focus |
+| the input | `UP` | the sidebar (Chats) |
 | the input | `DOWN` | Send |
 
 `LEFT`/`RIGHT` are deliberately left alone, so they still move the caret while editing.
 
 The transcript is **never a focus target**. It is read rather than navigated, so the keypad
 cannot land on it and it never draws a highlight; scrolling belongs to the ▲/▼ buttons
-alone. That also means the header is a single press up from the input, where the action bar
-will take focus - see the emulator note under [Build and install](#build-and-install).
+alone. That also means the sidebar's actions are a single press up from the input.
 
 ## Why keypad handling uses dispatchKeyEvent, not onKeyDown
 
@@ -635,6 +635,6 @@ Kaiwa/
         │           activity_settings,item_message,item_chat}.xml
         ├── drawable/              # bg_control, bg_send, bg_input: the flat chips
         ├── color/                 # glyph state lists, so amber focus flips the ink
-        ├── menu/main.xml
+        ├── menu/overflow.xml      # the sidebar's ⋮; this screen has no action bar
         └── values/{strings,colors,themes,dimens}.xml
 ```
