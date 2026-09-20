@@ -14,3 +14,10 @@ key.txt
 *.key
 secrets.properties
 config.json
+
+# Never commit the release signing identity. The keystore is the app's identity on the
+# device and must be backed up somewhere safe; the properties file holds its password.
+keystore.properties
+*.jks
+*.keystore
+*.p12

@@ -1,6 +1,17 @@
+import java.util.Properties
+
 plugins {
     // AGP 9 built-in Kotlin: never apply org.jetbrains.kotlin.android here.
     id("com.android.application")
+}
+
+// Release signing comes from keystore.properties at the repo root, which is gitignored
+// along with the keystore itself: this key is the app's identity on the device, and every
+// future update has to be signed with the same one. A clone without that file still
+// builds - the release APK just comes out unsigned.
+val keystoreFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) }
 }
 
 android {
@@ -16,6 +27,18 @@ android {
         versionName = "1.0"
     }
 
+    // Only created when keystore.properties is present, so a fresh clone is not blocked.
+    signingConfigs {
+        if (keystoreFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -26,6 +49,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // null when keystore.properties is absent, which leaves the APK unsigned
+            // rather than failing the build.
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
