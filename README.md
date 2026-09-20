@@ -135,6 +135,7 @@ stops one - because the column is narrow and there is nowhere for a second contr
 - [Two device quirks that will bite you](#two-device-quirks-that-will-bite-you)
 - [Why keypad handling uses dispatchKeyEvent, not onKeyDown](#why-keypad-handling-uses-dispatchkeyevent-not-onkeydown)
 - [The Settings screen](#the-settings-screen)
+- [The About screen](#the-about-screen)
 - [Entering the API key without typing it](#entering-the-api-key-without-typing-it)
 - [Toolchain](#toolchain)
 - [Repository layout](#repository-layout)
@@ -616,21 +617,15 @@ reachable by focus alone. It did not fit at first - the form came to about 557dp
 511dp under the header, and Save hung off the bottom. The paragraph that used to open the
 screen went first: "The green Send key tests the connection. Changes are saved when you
 leave." told the user nothing they could not find out by pressing the green key, and it cost
-37dp of a form that did not fit.
-
-**About** is the last thing on the screen: the version and a line saying what the app is. It
-is why the captions sit at 10dp and 3dp rather than 12dp and 5dp - it and its caption had to
-fit under the two buttons, and that 16dp was the room they took. The version comes from
-`BuildConfig.VERSION_NAME` rather than from a string, so the one line on this screen that
-could go stale will not. All four fields are still 44dp tall.
+37dp of a form that did not fit. The captions sit at 10dp and 3dp rather than 12dp and 5dp,
+which is what pays for the third button - About - at the foot of the form: all four fields are
+still 44dp tall, and About ends about 21dp above the bottom of the screen.
 
 The test result is the one thing that cannot be made to fit, since its length is whatever the
 server sends. It scrolls itself into view when it appears - by the smallest amount that
 uncovers it, or to its own first line if the list of models is taller than the screen, since
-the answer is at the top of it. About is what pays for that: it goes off the bottom while a
-result is on screen, which is the right way round, since only one of the two is news. The
-result stays a plain `TextView` rather than something focusable: a result line you can focus
-is a form field in everything but intent.
+the answer is at the top of it. It stays a plain `TextView` rather than something focusable:
+a result line you can focus is a form field in everything but intent.
 
 Leaving is the Back button in the header, and there is nothing to lose by pressing it:
 `onPause` saves the fields, so Back, Save and the system Back all do the same thing.
@@ -645,6 +640,18 @@ of it. The buttons are left to the framework, which handles them correctly by it
 
 This screen is the manual route; anything it can set can also be set by
 [importing a file](#configuring-by-file), which is usually the kinder way on this keypad.
+
+## The About screen
+
+Reached by the **About** button at the foot of Settings, and shaped like the other submenus:
+the same header with a Back button and a title, then the app's name, its version, and two
+short paragraphs about what it is. It is not in the sidebar because it is not something you
+reach for while chatting, and the sidebar has no room for another glyph.
+
+The version comes from `BuildConfig.VERSION_NAME` - which is why `buildConfig` is switched on
+in `build.gradle.kts` - rather than from a string, so the one line on that screen that could
+go stale will not. Nothing there can be configured, which is also why Back is the only thing
+on it that takes focus: the button asks for it on the way in, and Center leaves.
 
 ## Entering the API key without typing it
 
@@ -690,6 +697,7 @@ Kaiwa/
     │   ├── WelcomeActivity.kt     # first run only; import a config, or open Settings
     │   ├── ChatListActivity.kt    # switch, create, delete chats
     │   ├── SettingsActivity.kt    # API config; green SEND = Test connection
+    │   ├── AboutActivity.kt       # what this is and which build; reached from Settings
     │   ├── ConfigImporter.kt      # validates and applies the imported config
     │   ├── ApiClient.kt           # chat + transcription; HttpURLConnection + org.json
     │   ├── VoiceRecorder.kt       # MediaRecorder -> AAC in MPEG-4, for voice input
@@ -700,7 +708,7 @@ Kaiwa/
     │   └── Prefs.kt
     └── res/
         ├── layout/{activity_main,activity_welcome,activity_chat_list,
-        │           activity_settings,item_message,item_chat}.xml
+        │           activity_settings,activity_about,item_message,item_chat}.xml
         ├── drawable/              # chips, the message box, rows and bubbles, and the
         │                          # launcher icon: the same blue, with a white bubble
         ├── color/                 # glyph state lists, so blue focus flips the ink

@@ -73,6 +73,17 @@
             android:label="@string/settings_title"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
+
+        <!--
+            Reached from Settings, not from the sidebar: it is not something you reach for
+            while chatting.
+        -->
+        <activity
+            android:name=".AboutActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:label="@string/about_title"
+            android:screenOrientation="portrait" />
     </application>
 
 </manifest>

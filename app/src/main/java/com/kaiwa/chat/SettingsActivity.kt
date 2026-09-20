@@ -1,5 +1,6 @@
 package com.kaiwa.chat
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -33,10 +34,12 @@ class SettingsActivity : AppCompatActivity() {
         binding.editBaseUrl.setText(prefs.baseUrl)
         binding.editModel.setText(prefs.model)
         binding.editSystemPrompt.setText(prefs.systemPrompt)
-        binding.textAbout.text = getString(R.string.about_text, BuildConfig.VERSION_NAME)
 
         binding.buttonBack.setOnClickListener { finish() }
         binding.buttonTest.setOnClickListener { testConnection() }
+        binding.buttonAbout.setOnClickListener {
+            startActivity(Intent(this, AboutActivity::class.java))
+        }
         binding.buttonSave.setOnClickListener {
             persistFields()
             finish()

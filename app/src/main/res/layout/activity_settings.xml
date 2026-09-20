@@ -50,8 +50,8 @@
             android:orientation="vertical"
             android:paddingLeft="18dp"
             android:paddingRight="18dp"
-            android:paddingTop="8dp"
-            android:paddingBottom="8dp">
+            android:paddingTop="10dp"
+            android:paddingBottom="10dp">
 
             <TextView
                 style="@style/Kaiwa.FieldLabel"
@@ -124,20 +124,15 @@
                 android:visibility="gone" />
 
             <!--
-                About, at the foot of the form. Its text is one string with the version
-                substituted in, so it is always one click of the gradle away from correct.
+                About is a submenu of its own rather than a block of text down here: it is
+                the one thing on this screen that cannot be changed, and a form is for
+                things that can.
             -->
-            <TextView
-                style="@style/Kaiwa.FieldLabel"
-                android:text="@string/label_about" />
-
-            <TextView
-                android:id="@+id/textAbout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:lineSpacingMultiplier="1.15"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
+            <Button
+                android:id="@+id/buttonAbout"
+                style="@style/Kaiwa.Button"
+                android:layout_marginTop="8dp"
+                android:text="@string/action_about" />
 
         </LinearLayout>
     </ScrollView>
