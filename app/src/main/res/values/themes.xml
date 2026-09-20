@@ -83,16 +83,18 @@
     </style>
 
     <!--
-        The way out of a submenu. Smaller than a form button because it shares its row with
-        a title, and that row is deliberately no taller than the controls elsewhere.
+        The way out of a submenu: one glyph in a square chip, the same size as the sidebar's
+        controls, because it shares its row with a title and that row is deliberately no
+        taller than those controls.
     -->
     <style name="Kaiwa.Button.Back" parent="Kaiwa.Button">
-        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_width">@dimen/control_height</item>
         <item name="android:layout_height">@dimen/control_height</item>
         <item name="android:layout_marginTop">0dp</item>
-        <item name="android:paddingLeft">12dp</item>
-        <item name="android:paddingRight">14dp</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:paddingLeft">0dp</item>
+        <item name="android:paddingRight">0dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">15sp</item>
     </style>
 
     <!--

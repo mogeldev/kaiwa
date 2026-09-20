@@ -72,6 +72,11 @@ Labels are symbols because words do not fit. The sidebar is deliberately narrow 
 onto two lines at the width it used to be. The buttons also zero `minWidth`, because the
 platform default is 88dp and would drag the column out to it.
 
+The submenu headers follow the same rule: the way out is a square chip the height and the
+width of a control - `@dimen/control_height`, 34dp - holding the arrow alone, with the title
+beside it naming the screen. A word there would have been the only label in the app that is
+not a symbol, and the title already says where you are.
+
 The **microphone** records a voice note, has it transcribed, and sends the words to the chat
 API as if they had been typed. It is one button with two jobs - it starts a recording and it
 stops one - because the column is narrow and there is nowhere for a second control. See
