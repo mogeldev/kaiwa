@@ -590,13 +590,14 @@ can use, and is the quickest way to confirm networking. It is triggered by the g
 SEND key.
 
 The whole form fits without scrolling, which on this device is not a preference: once
-something is below the fold there is no finger to scroll it with and nothing on the screen is
+something is below the fold there is no finger to scroll it with, and nothing on a form is
 reachable by focus alone. It did not fit at first - the form came to about 557dp against the
-511dp under the header, and Save hung off the bottom. So the hint lost a line ("Press the
-green Send key to test the connection. Changes are saved when you leave this screen." became
-"The green Send key tests the connection. Changes are saved when you leave."), the caption
-margins went from 14dp and 5dp to 9dp and 3dp, and the two buttons moved up against the form.
-Save now ends 27dp above the bottom of the screen, and all four fields are still 44dp tall.
+511dp under the header, and Save hung off the bottom. The paragraph that used to open the
+screen went first: "The green Send key tests the connection. Changes are saved when you
+leave." told the user nothing they could not find out by pressing the green key, and it cost
+37dp of a form that did not fit. The two buttons also moved up against the last field. Save
+now ends 54dp above the bottom of the screen, the captions sit at 12dp and 5dp, and all four
+fields are still 44dp tall.
 
 The test result is the one thing that cannot be made to fit, since its length is whatever the
 server sends. It scrolls itself into view when it appears - by the smallest amount that

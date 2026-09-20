@@ -54,16 +54,7 @@
             android:paddingBottom="12dp">
 
             <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:lineSpacingMultiplier="1.15"
-                android:text="@string/settings_hint"
-                android:textColor="@color/text_secondary"
-                android:textSize="13sp" />
-
-            <TextView
                 style="@style/Kaiwa.FieldLabel"
-                android:layout_marginTop="18dp"
                 android:text="@string/label_api_key" />
 
             <EditText
