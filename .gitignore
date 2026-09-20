@@ -14,6 +14,7 @@ key.txt
 *.key
 secrets.properties
 config.json
+config.openrouter.json
 
 # The release signing identity is committed on purpose. kaiwa-release.jks and
 # keystore.properties are in the repository because the key cannot be regenerated and the
