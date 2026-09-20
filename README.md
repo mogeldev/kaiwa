@@ -589,11 +589,31 @@ view dispatch and sees every key. Keep this in mind for anything keypad-related.
 can use, and is the quickest way to confirm networking. It is triggered by the green
 SEND key.
 
+The whole form fits without scrolling, which on this device is not a preference: once
+something is below the fold there is no finger to scroll it with and nothing on the screen is
+reachable by focus alone. It did not fit at first - the form came to about 557dp against the
+511dp under the header, and Save hung off the bottom. So the hint lost a line ("Press the
+green Send key to test the connection. Changes are saved when you leave this screen." became
+"The green Send key tests the connection. Changes are saved when you leave."), the caption
+margins went from 14dp and 5dp to 9dp and 3dp, and the two buttons moved up against the form.
+Save now ends 27dp above the bottom of the screen, and all four fields are still 44dp tall.
+
+The test result is the one thing that cannot be made to fit, since its length is whatever the
+server sends. It scrolls itself into view when it appears - by the smallest amount that
+uncovers it, or to its own first line if the list of models is taller than the screen, since
+the answer is at the top of it. It stays a plain `TextView` rather than something focusable:
+a result line you can focus is a form field in everything but intent.
+
 Leaving is the Back button in the header, and there is nothing to lose by pressing it:
-`onPause` saves the fields, so Back, Save and the system Back all do the same thing. Up from
-a field reaches that Back button as well - unless the field is the multi-line system prompt
-and the caret still has somewhere to go, because a form that cannot be edited is worse than
-one that takes an extra press to leave.
+`onPause` saves the fields, so Back, Save and the system Back all do the same thing.
+
+The arrows had to be claimed for the screen as well, and `SettingsActivity.dispatchKeyEvent`
+is where. An `EditText` holds the arrow keys for as long as it can, and these fields swallow
+Up *and* Down even at the end of a single line - so Down never left the first field, and
+nothing below it could be reached with the keypad at all. Both keys now go to the focus
+search instead, but only when the caret is on the first or last line of the field, so the
+arrows still move the caret around inside the wrapped system prompt and holding one walks out
+of it. The buttons are left to the framework, which handles them correctly by itself.
 
 This screen is the manual route; anything it can set can also be set by
 [importing a file](#configuring-by-file), which is usually the kinder way on this keypad.
