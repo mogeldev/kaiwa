@@ -78,13 +78,10 @@
     </LinearLayout>
 
     <!--
-        Right column, which is the header as well.
-
-        One surface from top to bottom, and one control style throughout: the app name on
-        its side, the three actions, then the transcript controls at the foot. Mixing bare
-        glyphs at the top with boxed buttons at the bottom, over two different backgrounds,
-        made this read as three designs stacked; now it is a single toolbar, and Send is the
-        only control that differs - filled, because it is the primary action.
+        The control column. Everything the chat screen can do is here, in one group at the
+        foot of it: the app name used to run down the top of this column, and with that gone
+        the three actions moved down to join the transcript controls - which is where the
+        newest messages are, and so where the eye already is.
 
         Every control being an ordinary Button is also what lets the D-pad reach them
         anywhere, which the action-bar items they replaced never managed.
@@ -95,25 +92,10 @@
         android:background="@color/surface"
         android:orientation="vertical">
 
-        <!--
-            "Kaiwa" on its side. The frame is the shape it ends up as; the text view is
-            that same shape the other way round, then rotated, which is why the width and
-            height are swapped between the two.
-        -->
-        <FrameLayout
-            android:layout_width="@dimen/side_bar_width"
-            android:layout_height="@dimen/side_title_height">
-
-            <TextView
-                android:layout_width="@dimen/side_title_height"
-                android:layout_height="@dimen/side_bar_width"
-                android:layout_gravity="center"
-                android:gravity="center"
-                android:rotation="90"
-                android:text="@string/app_name"
-                android:textColor="@color/text_primary"
-                android:textSize="16sp" />
-        </FrameLayout>
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
         <Button
             android:id="@+id/buttonNewChat"
@@ -129,11 +111,6 @@
             android:id="@+id/buttonOverflow"
             style="@style/Kaiwa.Control"
             android:text="@string/action_more" />
-
-        <Space
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
 
         <Button
             android:id="@+id/buttonScrollUp"

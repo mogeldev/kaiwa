@@ -12,16 +12,17 @@ constraints rather than squeezed into them afterwards.
 
 ```
 ┌──────────────────────────────────────────────┐
-│                         ╭───────────╮ │  K   │
-│                         │ alice msg │ │  a   │
-│                         ╰───────────╯ │  i   │
-│ ╭─────────╮                           │  w   │
-│ │ reply a │                           │  a   │
+│                         ╭───────────╮ │      │
+│                         │ alice msg │ │      │
+│                         ╰───────────╯ │      │
+│ ╭─────────╮                           │      │
+│ │ reply a │                           │      │
 │ ╰─────────╯                           │      │
+│                                       │      │
+│                                       │      │
 │                                       │  +   │
 │                                       │  💬  │
-│                                       │  ⋮   │
-│                                       │      │
+│                                       │  ⚙   │
 │                                       │  ▲   │
 │                                       │  ▼   │
 │                                       │  🎤  │
@@ -30,13 +31,19 @@ constraints rather than squeezed into them afterwards.
 └───────────────────────────────────────┴──────┘
 ```
 
-The header moved into the sidebar and turned on its side: the app name runs down the sidebar,
-and under it sit the three actions that used to be action-bar items - **+** for a new chat,
-**💬** for the chat list, and **⋮** for the overflow holding Settings and the config import.
-The transcript therefore gets the full height of the screen, and the chrome is a band down the
-side rather than a band across the top. Every control on that band is also drawn identically:
-one surface, one chip, and blue when focused - Send included, since blue means "the D-pad is
-here" and never "this is the important one".
+The header moved into the sidebar: the actions that used to be action-bar items live in that
+column - **+** for a new chat, **💬** for the chat list, and **⚙** for the overflow holding
+Settings and the config import. The transcript therefore gets the full height of the screen,
+and the chrome is a band down the side rather than a band across the top.
+
+The app name is not in that column. It used to run down the top of it, on its side, but the
+launcher already says "Kaiwa" and a name repeated on every screen is not worth 56dp of rail -
+so the three actions moved down to sit with the transcript controls at the foot of the column,
+level with the message box and the newest messages. The rail above them is empty surface, which
+is what a narrow fixed column looks like once nothing is pinned to its top.
+
+Every control on that band is drawn identically: one surface, one chip, and blue when focused -
+Send included, since blue means "the D-pad is here" and never "this is the important one".
 
 That also fixes a real problem. Action-bar items cannot take focus on a screen the platform
 considers touch-capable, so `UP` from the message box did nothing at all on the emulator.
@@ -237,7 +244,7 @@ user is never dropped onto a form that wants a 35-character key typed on a numer
 ```
 
 Importing here goes through exactly the same picker and the same `ConfigImporter` as
-**⋮ -> Import config…** on the chat screen, and shows the same report.
+**⚙ -> Import config…** on the chat screen, and shows the same report.
 
 The screen leaves as soon as `isConfigured` becomes true - after a successful import whose
 report is dismissed, or on returning from Settings with a key typed in. It is not a
@@ -250,7 +257,7 @@ case says so in the status line under the buttons.
 ## Configuring by file
 
 Every setting can be set from a JSON file instead of the keypad. The file is read only
-when you choose **⋮ -> Import config…**; nothing happens automatically.
+when you choose **⚙ -> Import config…**; nothing happens automatically.
 
 ### How to import
 
@@ -261,7 +268,7 @@ when you choose **⋮ -> Import config…**; nothing happens automatically.
    adb push config.json /sdcard/Download/config.json
    ```
 
-3. In Kaiwa choose **⋮ -> Import config…**, then pick the file in the system picker.
+3. In Kaiwa choose **⚙ -> Import config…**, then pick the file in the system picker.
    On a brand-new install that import is instead the first button on the welcome screen,
    which is the same picker and the same import.
 
@@ -686,6 +693,6 @@ Kaiwa/
         │           activity_settings,item_message,item_chat}.xml
         ├── drawable/              # chips, the message box, row and bubble shapes
         ├── color/                 # glyph state lists, so blue focus flips the ink
-        ├── menu/overflow.xml      # the sidebar's ⋮
+        ├── menu/overflow.xml      # the sidebar's ⚙
         └── values/{strings,colors,themes,dimens}.xml
 ```

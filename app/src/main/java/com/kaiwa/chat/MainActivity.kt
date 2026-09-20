@@ -23,9 +23,10 @@ import com.kaiwa.chat.databinding.ActivityMainBinding
  * The chat screen: the transcript with the input box beneath it on the left, and the
  * sidebar down the right-hand edge.
  *
- * The sidebar carries the whole header - the app name turned on its side, then a "+" for a
- * new chat, the chat-list symbol, and the overflow. The open chat's name lives in the chat
- * list rather than up there.
+ * The sidebar carries everything the screen can do: a "+" for a new chat, the chat-list
+ * symbol, the gear that opens the overflow, and the transcript's own controls below them.
+ * The open chat's name lives in the chat list rather than up here, and the app's name is
+ * on the launcher.
  *
  * A new install never sees this screen until it is configured - onCreate hands over to
  * [WelcomeActivity] first.
@@ -170,7 +171,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The ⋮ in the sidebar. This screen has no action bar, so its overflow is a PopupMenu
+     * The gear in the sidebar. This screen has no action bar, so its overflow is a PopupMenu
      * anchored to that button rather than the platform's own - which also means the D-pad
      * can reach it, as it never could an action-bar item.
      */
@@ -215,7 +216,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             // Some hardware has a MENU key and some does not; where it exists it opens
-            // the same overflow as the sidebar's ⋮.
+            // the same overflow as the sidebar's gear.
             if (event.keyCode == KeyEvent.KEYCODE_MENU) {
                 showOverflow()
                 return true
