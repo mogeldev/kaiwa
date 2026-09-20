@@ -13,6 +13,10 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.URLEncoder
 import java.net.UnknownHostException
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.net.ssl.SSLException
 
 /**
@@ -333,13 +337,17 @@ object ApiClient {
     private fun buildMessages(prefs: Prefs, history: List<Message>): JSONArray {
         val messages = JSONArray()
 
-        if (prefs.systemPrompt.isNotBlank()) {
-            messages.put(
-                JSONObject()
-                    .put("role", Message.ROLE_SYSTEM)
-                    .put("content", prefs.systemPrompt)
-            )
+        // The date goes out with every request because the model has no clock of its own,
+        // and "heute", "morgen" and "diese Woche" are guesses without one - which is most
+        // of what makes the weather answers worth having. It is appended rather than
+        // prepended so the configured prompt stays the first thing the model reads.
+        val system = buildString {
+            if (prefs.systemPrompt.isNotBlank()) {
+                append(prefs.systemPrompt.trim()).append("\n\n")
+            }
+            append("Current date and time: ").append(now())
         }
+        messages.put(JSONObject().put("role", Message.ROLE_SYSTEM).put("content", system))
 
         history.asSequence()
             .filter { !it.pending && !it.isError && it.content.isNotBlank() }
@@ -348,6 +356,21 @@ object ApiClient {
             .forEach { messages.put(JSONObject().put("role", it.role).put("content", it.content)) }
 
         return messages
+    }
+
+    /**
+     * The date and time as the model should read them: named in English, in the phone's
+     * own zone. English because the model translates and the app does not, and the phone's
+     * zone because a handset in Munich should not be told it is UTC - the timezone name is
+     * included for the same reason, so a daylight-saving change cannot quietly shift it.
+     *
+     * `Locale.US` is not a taste: the device's own locale would be right for a German
+     * reader and wrong for the one reader this string actually has, the same reason
+     * [com.kaiwa.chat.oneDecimal] pins its decimal point.
+     */
+    private fun now(): String {
+        val format = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy, HH:mm", Locale.US)
+        return ZonedDateTime.now().format(format) + " (" + ZoneId.systemDefault().id + ")"
     }
 
     private fun buildBody(prefs: Prefs, messages: JSONArray): String {

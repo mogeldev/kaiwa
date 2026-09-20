@@ -328,7 +328,7 @@ handset, and `Download` is four presses down from the top level.
 | `baseUrl` | `https://api.deepseek.com` | Must start with `http://` or `https://` |
 | `model` | `deepseek-chat` | Cannot be blank |
 | `apiKey` | `""` | Blank is tolerated only for cleartext endpoints |
-| `systemPrompt` | built-in short-reply prompt | |
+| `systemPrompt` | built-in short-reply prompt | The date and time is appended to it on every request |
 | `auth.header` | `Authorization` | Azure wants `api-key` |
 | `auth.scheme` | `Bearer` | `""` sends a bare key, as Azure wants |
 | `headers` | `{}` | Extra request headers, e.g. OpenRouter's `HTTP-Referer` |
@@ -471,6 +471,11 @@ A chat completion is text in, text out. The model has no way to look anything up
 why asking about the weather used to get an apology - and no amount of prompt engineering
 fixes that, because there is nothing to draw on.
 
+**It has no clock either**, and that costs nothing to fix: the current date and time is
+appended to the system message on every request. Without it, "heute", "morgen" and "diese
+Woche" are guesses, and the weather tool's own answer would be the only dated thing in the
+conversation. One line of prompt, no round trip - see below for the one price it pays.
+
 What the model *can* do is ask. With `"tools": [...]` naming them, the request carries their
 declarations, and a reply of `tool_calls` instead of text means "run this, then ask me
 again". `ApiClient` runs it, hands back the result, and asks again.
@@ -530,6 +535,12 @@ Four decisions worth recording, because each is a rule rather than a preference:
   so a chat file never grows a transcript of plumbing the user never saw.
 - **Three tool rounds, then it must answer.** Generous for a couple of lookups, and it stops a
   model that loops from spending an API quota on its own initiative.
+
+The date line has one price worth knowing about. It changes the system message, which is the
+first thing in every request, and providers cache on a prefix: a prompt whose opening line
+differs every minute never hits that cache, so its input tokens are billed at the full rate
+rather than the cached one. Keeping the date and dropping the time would make it stable for a
+day. The time is there because "heute Abend" is a real question.
 
 The geocoder is the weak link worth knowing about: it matches names, not intentions.
 `Muenchen` resolves to a village in Austria, while `München` and `Munich` both find the city.
