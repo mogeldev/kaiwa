@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     Speech bubble, kept inside the 66dp adaptive-icon safe zone, in white so it reads
-    against the blue behind it - the amber it used to be is gone from the app entirely.
+    against the blue behind it.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"

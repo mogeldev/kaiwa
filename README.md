@@ -80,8 +80,8 @@ pulls it into the same rule, because AppCompat otherwise colours its buttons wit
 blue with nothing focused, and uppercase, neither of which matches anything else on screen.
 
 The launcher icon is the same blue with a white bubble on it, and takes both from the palette
-rather than repeating the hex. It was the old light theme's green and amber, which by then were
-the only two colours in the app that belonged to no palette at all.
+rather than repeating the hex. It used to carry the light theme's own colours, which by then
+were the only ones in the app that belonged to no palette at all.
 
 Labels are symbols because words do not fit. The sidebar is deliberately narrow -
 `@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send" wrapped
@@ -103,7 +103,7 @@ stops one - because the column is narrow and there is nowhere for a second contr
 - **Any number of chats.** Switch and delete them from the list - each row has its own
   Delete - and start a new one from the sidebar's **+**. Every chat takes its name from the
   first message sent, so a title never has to be typed on a numeric keypad.
-- **The green SEND key sends.** `ENTER` sends too, while the input has focus.
+- **The SEND key sends.** `ENTER` sends too, while the input has focus.
 - **Voice input.** The 🎤 button records, a speech-to-text endpoint transcribes it, and the
   words go straight out as a message - no typing at all. See [Voice input](#voice-input).
 - **The transcript is never a focus target.** The keypad cannot select it and it never draws
@@ -187,7 +187,7 @@ Two `config.ini` entries were needed beyond the stock Nexus One profile:
 - `hw.keyboard=yes` - the profile ships with `no`, and without it the host keyboard never
   reaches the guest. With it, the emulator's own `qwerty.kl` already maps the arrow
   scancodes to the D-pad (`103/105/106/108`), `232` to `DPAD_CENTER` and `231` to `CALL`,
-  which is the green SEND key.
+  which is the SEND key.
 - `show_ime_with_hard_keyboard=0` - otherwise the emulator shows an on-screen IME covering
   half the screen, which the real device never does.
 
@@ -453,7 +453,7 @@ editing one, so there is no review step between the transcript and the message.
 
 One button does both jobs, because the right-hand column is narrow and there is nowhere
 for a separate stop control. While recording, the button becomes **■** and the input box
-reads `Recording… press ■ to stop.` The green SEND key stops it as well, since that is the
+reads `Recording… press ■ to stop.` The SEND key stops it as well, since that is the
 one key that always reaches the app. A recording stops itself after **five minutes**.
 
 The first press asks for `RECORD_AUDIO`. That dialog is touch-shaped but the D-pad drives it.
@@ -620,18 +620,16 @@ walks them with no key handling at all, and Up from the first row reaches the he
 | System prompt | short-reply prompt tuned for a 320dp screen |
 
 `Test connection` calls `GET /models` - it validates the key, lists the models the key
-can use, and is the quickest way to confirm networking. It is triggered by the green
-SEND key.
+can use, and is the quickest way to confirm networking. It is triggered by the SEND key.
 
 The whole form fits without scrolling, which on this device is not a preference: once
 something is below the fold there is no finger to scroll it with, and nothing on a form is
 reachable by focus alone. It did not fit at first - the form came to about 557dp against the
 511dp under the header, and Save hung off the bottom. The paragraph that used to open the
-screen went first: "The green Send key tests the connection. Changes are saved when you
-leave." told the user nothing they could not find out by pressing the green key, and it cost
-37dp of a form that did not fit. The captions sit at 10dp and 3dp rather than 12dp and 5dp,
-which is what pays for the third button - About - at the foot of the form: all four fields are
-still 44dp tall, and About ends about 21dp above the bottom of the screen.
+screen went first: it said the SEND key tests the connection and that changes are saved on
+leaving, which told the user nothing they could not find out by pressing that key, and it cost
+37dp of a form that did not fit. The captions sit at 12dp and 5dp, and all four fields are
+still 44dp tall.
 
 The test result is the one thing that cannot be made to fit, since its length is whatever the
 server sends. It scrolls itself into view when it appears - by the smallest amount that
@@ -705,11 +703,11 @@ Kaiwa/
 └── app/src/main/
     ├── AndroidManifest.xml        # INTERNET + RECORD_AUDIO; no required hardware
     ├── java/com/kaiwa/chat/
-    │   ├── MainActivity.kt        # chat screen; green SEND, focus handling, voice
+    │   ├── MainActivity.kt        # chat screen; SEND key, focus handling, voice
     │   ├── WelcomeActivity.kt     # first run only; import a config, or open the API form
     │   ├── ChatListActivity.kt    # switch, create, delete chats
     │   ├── SettingsActivity.kt    # the ⚙ menu: import config, API settings, about
-    │   ├── ApiSettingsActivity.kt # key, base URL, model, system prompt; green SEND = Test
+    │   ├── ApiSettingsActivity.kt # key, base URL, model, system prompt; SEND key = Test
     │   ├── AboutActivity.kt       # what this is and which build
     │   ├── ConfigImporter.kt      # validates and applies the imported config
     │   ├── ApiClient.kt           # chat + transcription; HttpURLConnection + org.json

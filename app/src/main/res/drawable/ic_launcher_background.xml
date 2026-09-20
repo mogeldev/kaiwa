@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     The adaptive icon's background: the same steel blue as everything else the app owns.
-    It was the old light theme's green, which was the last green thing in the app.
+    It replaced the last colour in the app that belonged to no palette.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"

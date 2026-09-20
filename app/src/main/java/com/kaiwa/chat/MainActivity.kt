@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The green SEND key is the one key that always reaches the app, so it stays the
+     * The SEND key is the one key that always reaches the app, so it stays the
      * fastest way to send while typing. ENTER also sends, but only while the input holds
      * focus, so a focused button still handles its own click.
      *
@@ -287,7 +287,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Stops the recorder and hands the audio to the transcription endpoint. Reached from
-     * the mic button, the green SEND key and the recording cap alike, so it latches on
+     * the mic button, the SEND key and the recording cap alike, so it latches on
      * the first call and ignores the rest.
      */
     private fun finishRecording() {
