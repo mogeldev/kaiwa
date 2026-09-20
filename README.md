@@ -224,6 +224,26 @@ adb shell input keyevent KEYCODE_MENU
 adb shell run-as com.kaiwa.chat.debug am start --user 0 -n com.kaiwa.chat.debug/com.kaiwa.chat.ChatListActivity
 ```
 
+### Release builds
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+adb install -r app\build\outputs\apk\release\app-release.apk
+```
+
+The release variant is signed with `kaiwa-release.jks`, whose password comes from
+`keystore.properties`. Both are committed to this repository on purpose - see
+[The signing key is in this repository](#the-signing-key-is-in-this-repository). A clone
+without `keystore.properties` still builds; the APK simply comes out unsigned.
+
+The release package is `com.kaiwa.chat`, **not** `com.kaiwa.chat.debug`, so a release
+install sits beside a debug one rather than upgrading it: two **Kaiwa** icons, and no shared
+chats and no shared API key. Uninstall whichever you do not want.
+
+Nothing is minified. `isMinifyEnabled` stays off so the dex remains readable and stack
+traces need no mapping file - at 2.7 MB the APK was not worth the shrinker's keep-rule risk
+in an app whose whole point is being predictable.
+
 ## First run
 
 A new install opens on neither the chat screen nor Settings. `MainActivity.onCreate` checks
@@ -692,6 +712,39 @@ Force-stop first, or the running app overwrites the file with its in-memory copy
 | minSdk | 27 | The device's API level |
 | build-tools | 37.0.0 | |
 
+## The signing key is in this repository
+
+Two files here are secrets, and they are committed deliberately:
+
+| File | What it is |
+| --- | --- |
+| `kaiwa-release.jks` | The release signing key. PKCS12, RSA 2048, valid until 2056. |
+| `keystore.properties` | Its password, plus the alias `kaiwa`. |
+
+The reason is that this key **cannot be regenerated**. Losing it does not mean making a new
+one - it means the Kaiwa already installed on the phone can never be updated again, because
+Android refuses an update signed with a different key. The alternative was a single file
+sitting on one machine, which is exactly the kind of thing that gets lost. So the repository
+doubles as the backup.
+
+That has consequences worth being blunt about:
+
+- **This repository is a secret.** If it is ever made public, or forked somewhere public,
+  the key goes with it.
+- **Anyone holding these two files can sign an APK that Android will accept as an update to
+  the installed Kaiwa.** That is what a signing key is for; there is no trick to it.
+- **The key cannot be revoked.** Rotating it means a new package name and a reinstall, and
+  the old key remains valid for anyone who has it.
+- **Deleting the files later does not undo this.** They stay in the history, and the history
+  is already on the remote.
+
+`.gitattributes` marks both `binary`, so git never diffs, merges or normalises a keystore,
+and `export-ignore`, so they are left out of `git archive` and GitHub's source downloads -
+the key travels with the repository, but not with a zip of it.
+
+If the key ever does leak, the only honest fix is a new package name. Nothing here pretends
+otherwise.
+
 ## Repository layout
 
 ```
@@ -700,6 +753,8 @@ Kaiwa/
 ├── gradle/wrapper/                # Gradle 9.7.1
 ├── dev.ps1                        # build + install + launch, on emulator or phone
 ├── config.example.json            # every setting, chat and voice
+├── kaiwa-release.jks              # the release signing key, committed on purpose
+├── keystore.properties            # its password; see the signing-key section above
 └── app/src/main/
     ├── AndroidManifest.xml        # INTERNET + RECORD_AUDIO; no required hardware
     ├── java/com/kaiwa/chat/

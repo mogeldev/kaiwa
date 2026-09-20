@@ -1,0 +1,6 @@
+# The signing identity is committed on purpose - see "The signing key is in this repository"
+# in the README. Marking it binary keeps git from diffing, merging or normalising a
+# keystore; export-ignore keeps both files out of `git archive` and GitHub's source
+# downloads, so the key travels in the repository but not in a zip of it.
+kaiwa-release.jks   binary export-ignore
+keystore.properties binary export-ignore
