@@ -35,8 +35,8 @@ and under it sit the three actions that used to be action-bar items - **+** for 
 **💬** for the chat list, and **⋮** for the overflow holding Settings and the config import.
 The transcript therefore gets the full height of the screen, and the chrome is a band down the
 side rather than a band across the top. Every control on that band is also drawn identically:
-one surface, one chip, and amber when focused, with Send the single exception because it is
-the primary action.
+one surface, one chip, and blue when focused - Send included, since blue means "the D-pad is
+here" and never "this is the important one".
 
 That also fixes a real problem. Action-bar items cannot take focus on a screen the platform
 considers touch-capable, so `UP` from the message box did nothing at all on the emulator.
@@ -62,10 +62,15 @@ rest, which reads as a tail without needing a custom path, and a bubble is a `Te
 rather than a container because `maxWidth` - the thing that stops a long reply filling the
 screen - is a `TextView` attribute.
 
-Amber survives from the light theme with exactly one job: showing where the D-pad is. It is
-deliberately the only warm colour in the palette, so it can never be mistaken for a surface.
-The controls and the message box share one corner radius and one focus style, declared once
-in `Kaiwa.Control` and driven by state lists in `res/color`. Every colour is in `colors.xml`.
+Blue does two jobs and no more: the user's own bubbles, and showing where the D-pad is.
+Nothing is blue at rest - no important button, no primary action - so a blue surface can
+never mean anything but "you are here". The controls and the message box share one corner
+radius and one focus style, declared once in `Kaiwa.Control` and driven by state lists in
+`res/color`. Every colour is in `colors.xml`.
+
+The one control the app does not draw is the dialog that confirms deleting a chat. `Kaiwa.Dialog`
+pulls it into the same rule, because AppCompat otherwise colours its buttons with the accent -
+blue with nothing focused, and uppercase, neither of which matches anything else on screen.
 
 Labels are symbols because words do not fit. The sidebar is deliberately narrow -
 `@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send" wrapped
@@ -680,7 +685,7 @@ Kaiwa/
         ├── layout/{activity_main,activity_welcome,activity_chat_list,
         │           activity_settings,item_message,item_chat}.xml
         ├── drawable/              # chips, the message box, row and bubble shapes
-        ├── color/                 # glyph state lists, so amber focus flips the ink
+        ├── color/                 # glyph state lists, so blue focus flips the ink
         ├── menu/overflow.xml      # the sidebar's ⋮
         └── values/{strings,colors,themes,dimens}.xml
 ```

@@ -38,7 +38,7 @@
 
         <Button
             android:id="@+id/buttonImport"
-            style="@style/Kaiwa.Button.Primary"
+            style="@style/Kaiwa.Button"
             android:layout_marginTop="26dp"
             android:text="@string/welcome_import">
 

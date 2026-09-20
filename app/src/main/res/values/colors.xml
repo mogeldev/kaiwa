@@ -5,13 +5,11 @@
         the messaging app the design came from: the page is near-black, chrome sits one
         step above it, and the two bubble colours carry the only real colour on screen.
 
-        Amber survives from the light theme, for one job: showing where the D-pad is. It
-        is deliberately the only warm colour here, so it can never be mistaken for one of
-        the blue surfaces.
+        Blue has exactly one job besides the user's own bubbles: saying where the D-pad is.
+        Nothing is blue at rest - no important button, no primary action - so a blue surface
+        can never mean anything but "you are here".
     -->
     <color name="primary">#2C6795</color>
-    <color name="primary_dark">#1B3F5C</color>
-    <color name="accent">#FFB74D</color>
 
     <!-- Surfaces, from the page upwards. -->
     <color name="kaiwa_bg">#0E1216</color>
@@ -32,23 +30,19 @@
     <color name="text_on_bubble_muted">#C6DCEA</color>
     <color name="text_error">#F0A9A2</color>
 
-    <!-- Controls: a raised chip that turns amber the moment it has focus. -->
+    <!-- Controls: a grey chip that turns blue the moment it has focus. -->
     <color name="control_bg">#1E252D</color>
     <color name="control_border">#2E3741</color>
     <color name="control_glyph_default">#E8EDF2</color>
-    <color name="control_focused">#FFB74D</color>
-    <color name="control_focused_border">#DE9A33</color>
-    <color name="control_focused_glyph">#1F1808</color>
-    <color name="send_bg">#2C6795</color>
-    <color name="send_glyph_default">#FFFFFF</color>
+    <color name="control_focused">#2C6795</color>
+    <color name="control_focused_border">#4A8CC0</color>
+    <color name="control_focused_glyph">#FFFFFF</color>
     <color name="control_bg_disabled">#191F26</color>
     <color name="control_glyph_disabled">#4C5661</color>
-    <color name="send_bg_disabled">#2B4A63</color>
-    <color name="send_glyph_disabled">#7E8B98</color>
 
     <!--
         The keypad highlight in the chat list. Semi-transparent so it tints the row under
         it rather than replacing it.
     -->
-    <color name="list_selector">#59FFB74D</color>
+    <color name="list_selector">#592C6795</color>
 </resources>

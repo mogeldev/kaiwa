@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The glyph colour for the scroll and microphone controls, so it flips to dark ink when
-    the amber focus fill lands underneath it.
+    The glyph colour for the controls, so it flips to white when the blue focus fill lands
+    underneath it.
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:color="@color/control_glyph_disabled" android:state_enabled="false" />

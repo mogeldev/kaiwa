@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The scroll and microphone controls. A quiet chip by default, amber the moment the
-    D-pad lands on it - which is the only way this device can say "you are here".
+    Every button in the app. A grey chip by default, blue the moment the D-pad lands on it
+    - which is the only way this device can say "you are here".
 -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 

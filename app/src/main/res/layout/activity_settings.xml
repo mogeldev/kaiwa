@@ -98,13 +98,12 @@
                 android:minLines="3" />
 
             <!--
-                Test connection is the primary action, and it sits close to the last field:
-                everything on this screen has to fit 511dp without scrolling, and the
-                spacing is where the room came from.
+                Test connection sits close to the last field: everything on this screen has
+                to fit 511dp without scrolling, and the spacing is where the room came from.
             -->
             <Button
                 android:id="@+id/buttonTest"
-                style="@style/Kaiwa.Button.Primary"
+                style="@style/Kaiwa.Button"
                 android:layout_marginTop="14dp"
                 android:text="@string/action_test" />
 

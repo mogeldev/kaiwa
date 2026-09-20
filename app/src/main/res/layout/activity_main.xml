@@ -152,7 +152,8 @@
 
         <Button
             android:id="@+id/buttonSend"
-            style="@style/Kaiwa.Control.Send"
+            style="@style/Kaiwa.Control"
+            android:layout_marginBottom="4dp"
             android:text="@string/action_send" />
     </LinearLayout>
 </LinearLayout>
