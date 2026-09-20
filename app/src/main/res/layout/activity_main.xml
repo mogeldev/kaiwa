@@ -73,10 +73,10 @@
         thumb and the D-pad both reach it, with the free space left above. Each button
         sets minWidth/minHeight to 0, because the platform default is 88dp and would
         force this column far wider than the screen can spare. textAllCaps is off so
-        "Send" fits on one line in 62dp.
+        "Send" fits on one line.
     -->
     <LinearLayout
-        android:layout_width="62dp"
+        android:layout_width="@dimen/side_bar_width"
         android:layout_height="match_parent"
         android:orientation="vertical">
 

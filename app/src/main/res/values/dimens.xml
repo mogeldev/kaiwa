@@ -8,4 +8,13 @@
         scroll buttons. 40dp still clears the 20sp title and the two header symbols.
     -->
     <dimen name="action_bar_height">40dp</dimen>
+
+    <!--
+        The right-hand column, which holds two scroll arrows, the microphone and Send.
+
+        Everything in it is a single glyph, so the width is set by the widest one plus
+        padding rather than by a label, and every dp given back here is a dp of
+        transcript. 44dp still clears the microphone emoji with room either side.
+    -->
+    <dimen name="side_bar_width">44dp</dimen>
 </resources>

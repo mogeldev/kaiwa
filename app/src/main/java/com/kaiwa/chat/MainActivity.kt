@@ -297,7 +297,7 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * One button, two jobs: it starts a recording and it stops one. The right-hand column
-     * is 62dp wide, so there is nowhere for a separate stop control to live.
+     * is narrow, so there is nowhere for a separate stop control to live.
      */
     private fun toggleRecording() {
         if (recording) {
@@ -526,7 +526,7 @@ class MainActivity : AppCompatActivity() {
     /**
      * The send and mic buttons, for every combination of idle, sending, recording and
      * transcribing. They are the only status this screen has room for: the column is
-     * 62dp wide, so each button has to carry its own state.
+     * narrow, so each button has to carry its own state.
      */
     private fun updateControls() {
         val busy = sending || transcribing

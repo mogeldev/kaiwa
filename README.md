@@ -12,23 +12,23 @@ constraints rather than squeezed into them afterwards.
 
 ```
 ┌──────────────────────────────────────────────┐
-│ Kaiwa                                  +  💬 │  header = the action bar, slimmed to 40dp
-├────────────────────────────────────┬─────────┤
-│  You                               │         │
-│  alice msg                         │         │
-│                                    │         │
-│  Kaiwa                             │         │
-│  reply a                           │         │
-│                                    │         │
-│                                    ├─────────┤
-│                                    │    ▲    │
-│                                    ├─────────┤
-│                                    │    ▼    │
-│                                    ├─────────┤
-│                                    │    🎤   │
-├────────────────────────────────────┼─────────┤
-│ [ Type a message…                ] │    ▶    │
-└────────────────────────────────────┴─────────┘
+│ Kaiwa                                  +  💬 │
+├───────────────────────────────────────┬──────┤
+│  You                                  │      │
+│  alice msg                            │      │
+│                                       │      │
+│  Kaiwa                                │      │
+│  reply a                              │      │
+│                                       │      │
+├───────────────────────────────────────┼──────┤
+│                                       │  ▲   │
+├───────────────────────────────────────┼──────┤
+│                                       │  ▼   │
+├───────────────────────────────────────┼──────┤
+│                                       │  🎤  │
+├───────────────────────────────────────┼──────┤
+│ [ Type a message… ]                   │  ▶   │
+└───────────────────────────────────────┴──────┘
 ```
 
 The header is the action bar rather than a custom row: it already occupies that position,
@@ -41,13 +41,14 @@ It shows the **app name** plus two symbols - **+** starts a new chat, **💬** o
 list - with everything else in the overflow. That is what keeps it readable at 320dp. The
 open chat's name is deliberately *not* in the header; it appears in the chat list instead.
 
-Labels are symbols because words do not fit. The right-hand column is 62dp wide, and
-"Send" wrapped onto two lines there. Every button in that column also sets
+Labels are symbols because words do not fit. The right-hand column is deliberately narrow -
+`@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send"
+wrapped onto two lines at the width it used to be. Every button in that column also sets
 `minWidth`/`minHeight` to 0, because the platform default is 88dp.
 
 The **microphone** records a voice note, has it transcribed, and sends the words to the chat
 API as if they had been typed. It is one button with two jobs - it starts a recording and it
-stops one - because the column is 62dp wide and there is nowhere for a second control. See
+stops one - because the column is narrow and there is nowhere for a second control. See
 [Voice input](#voice-input).
 
 ## What it does
@@ -382,7 +383,7 @@ press 🎤  ->  record  ->  press ■  ->  POST /v2/transcribe  ->  POST /chat/c
 Auto-send is deliberate. On a numeric keypad, saying a sentence again is far less work than
 editing one, so there is no review step between the transcript and the message.
 
-One button does both jobs, because the right-hand column is 62dp wide and there is nowhere
+One button does both jobs, because the right-hand column is narrow and there is nowhere
 for a separate stop control. While recording, the button becomes **■** and the input box
 reads `Recording… press ■ to stop.` The green SEND key stops it as well, since that is the
 one key that always reaches the app. A recording stops itself after **five minutes**.

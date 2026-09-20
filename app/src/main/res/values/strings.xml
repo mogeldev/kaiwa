@@ -17,7 +17,7 @@
     <string name="settings_title">Settings</string>
     <!--
         Header and button labels are symbols, not words: this screen is 320dp wide and
-        the right-hand column is only 62dp, so "Send" wrapped onto two lines.
+        the right-hand column is narrow, so "Send" wrapped onto two lines.
         Geometric shapes came out fine on the device already (the scroll arrows).
     -->
     <string name="action_chats">\uD83D\uDCAC</string>
@@ -32,7 +32,7 @@
     <string name="scroll_down">\u25BC</string>
     <!--
         Voice input. The labels are symbols for the same reason as the rest: the
-        right-hand column is 62dp wide. The stop glyph is a geometric shape (U+25A0)
+        right-hand column is narrow. The stop glyph is a geometric shape (U+25A0)
         rather than a media-control emoji, because the geometric shapes are the ones
         already proven to render on this handset.
     -->
