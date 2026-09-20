@@ -79,6 +79,10 @@ The one control the app does not draw is the dialog that confirms deleting a cha
 pulls it into the same rule, because AppCompat otherwise colours its buttons with the accent -
 blue with nothing focused, and uppercase, neither of which matches anything else on screen.
 
+The launcher icon is the same blue with a white bubble on it, and takes both from the palette
+rather than repeating the hex. It was the old light theme's green and amber, which by then were
+the only two colours in the app that belonged to no palette at all.
+
 Labels are symbols because words do not fit. The sidebar is deliberately narrow -
 `@dimen/side_bar_width`, 44dp - because everything in it is a single glyph, and "Send" wrapped
 onto two lines at the width it used to be. The buttons also zero `minWidth`, because the
@@ -691,7 +695,8 @@ Kaiwa/
     └── res/
         ├── layout/{activity_main,activity_welcome,activity_chat_list,
         │           activity_settings,item_message,item_chat}.xml
-        ├── drawable/              # chips, the message box, row and bubble shapes
+        ├── drawable/              # chips, the message box, rows and bubbles, and the
+        │                          # launcher icon: the same blue, with a white bubble
         ├── color/                 # glyph state lists, so blue focus flips the ink
         ├── menu/overflow.xml      # the sidebar's ⚙
         └── values/{strings,colors,themes,dimens}.xml
