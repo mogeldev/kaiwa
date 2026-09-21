@@ -240,6 +240,24 @@ at once it always names its target:
 The emulator cannot reproduce the Kyocera data restriction, TT9, or the absence of a
 touchscreen, so those still have to be checked on the handset.
 
+A second AVD exists for the opposite reason. The one above **cannot** show how the app behaves
+on a modern Android, because API 27 hands the app a window that stops short of the system bars -
+which is exactly what makes it the right check for the handset and the wrong one for this:
+
+| Setting | Value |
+| --- | --- |
+| Image | `system-images;android-35;default;x86_64` (Android 15, where edge-to-edge is enforced) |
+| Screen | `1080x2400` at `420dpi` - a phone with a status bar, a navigation bar and a keyboard |
+| Name | `kaiwa35` |
+| `hw.mainKeys` | `no` - with a navigation bar in the window, both edges can be checked at once |
+
+```powershell
+& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd kaiwa35 -gpu auto
+```
+
+`SystemBars` is the code that needs it: on 8.1 its insets are zero and nothing moves, so only
+15 can show whether the padding is right.
+
 The last of those used to bite during development rather than merely capping fidelity:
 action-bar items cannot take focus on a screen the platform considers touch-capable, so the
 chat screen's `+` and `💬` were unreachable there and `UP` from the message box did nothing.
