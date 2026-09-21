@@ -49,6 +49,9 @@ class WelcomeActivity : AppCompatActivity() {
         binding = ActivityWelcomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // No header on this screen, so the whole thing is a column between the bars.
+        SystemBars.vertical(binding.root)
+
         prefs = Prefs(this)
 
         binding.buttonImport.setOnClickListener { pickConfig.launch(arrayOf("*/*")) }

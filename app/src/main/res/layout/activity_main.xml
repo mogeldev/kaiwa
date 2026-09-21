@@ -12,6 +12,7 @@
         space around it rather than a divider.
     -->
     <LinearLayout
+        android:id="@+id/columnTranscript"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
@@ -87,6 +88,7 @@
         anywhere, which the action-bar items they replaced never managed.
     -->
     <LinearLayout
+        android:id="@+id/columnControls"
         android:layout_width="@dimen/side_bar_width"
         android:layout_height="match_parent"
         android:background="@color/surface"

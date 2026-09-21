@@ -11,9 +11,16 @@
         action-bar items cannot take focus on a screen the platform considers touch-capable,
         and a Back button the keypad cannot reach is no way out at all.
     -->
+    <!--
+        Wraps rather than control_height: SystemBars adds the status bar inset as top padding,
+        and a fixed height has nowhere to grow - the Back chip would be pushed out of the header.
+        The chip inside is control_height tall, so wrapping lands on the same height as before
+        wherever there is no inset to add.
+    -->
     <LinearLayout
+        android:id="@+id/headerBar"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/control_height"
+        android:layout_height="wrap_content"
         android:background="@color/surface"
         android:gravity="center_vertical"
         android:orientation="horizontal"

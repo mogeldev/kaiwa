@@ -29,6 +29,9 @@ class ChatListActivity : AppCompatActivity() {
         binding = ActivityChatListBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        SystemBars.top(binding.headerBar)
+        SystemBars.bottom(binding.root)
+
         prefs = Prefs(this)
         chats = ChatStore.ensureChatExists(this)
 

@@ -44,6 +44,9 @@ class SettingsActivity : AppCompatActivity() {
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        SystemBars.top(binding.headerBar)
+        SystemBars.bottom(binding.root)
+
         prefs = Prefs(this)
 
         binding.buttonBack.setOnClickListener { finish() }

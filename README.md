@@ -56,6 +56,23 @@ a Back button the keypad cannot reach is no way out of a submenu at all. The cha
 reached that conclusion first, which is why its actions live in the sidebar; the submenus
 followed it.
 
+Because every screen draws its own chrome, the edges of the screen are the app's business too.
+On the NP902KC they always were, and there is nothing to do about them: the framework hands an
+API 27 app a window that already stops short of the status and navigation bars, so the header
+starts below the clock and the message box ends above the bottom of the screen by itself.
+Android 15 stops doing that - edge-to-edge is enforced for anything targeting API 35, so the
+app is drawn *behind* both bars, and on a modern phone that leaves the top of the transcript
+under the clock and the Send button under the navigation handle.
+
+`SystemBars` puts each bar's inset back as padding on the view that owns that edge. A header
+pads itself rather than the column beneath it, so what shows behind the status bar is the
+header's own colour rather than a band of window background; the chat screen's two columns each
+pad their own foot, which is what lets the sidebar's surface still reach the edges. The padding
+is added to whatever the layout already set, and adding an inset of zero is adding nothing -
+which is why the same calls are correct on the handset and on a phone with no keys at all. The
+bottom edge takes the keyboard's inset when that is the taller of the two, so a phone with a
+soft keyboard keeps the message box above it.
+
 The message box beneath the transcript is a filled rounded field rather than the platform's
 underline: one 14sp line with `@dimen/control_height` (34dp) holding it open, 12dp of side
 padding, and space around it instead of a divider across the screen. The `EditText`'s own
@@ -862,6 +879,7 @@ Kaiwa/
     │   ├── SettingsActivity.kt    # the ⚙ menu: import config, API settings, about
     │   ├── ApiSettingsActivity.kt # key, base URL, model, system prompt; SEND key = Test
     │   ├── AboutActivity.kt       # what this is and which build
+    │   ├── SystemBars.kt          # keeps every screen clear of the status and nav bars
     │   ├── ConfigImporter.kt      # validates and applies the imported config
     │   ├── ApiClient.kt           # chat + transcription; HttpURLConnection + org.json
     │   ├── VoiceRecorder.kt       # MediaRecorder -> AAC in MPEG-4, for voice input

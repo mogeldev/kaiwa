@@ -30,6 +30,9 @@ class ApiSettingsActivity : AppCompatActivity() {
         binding = ActivityApiSettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        SystemBars.top(binding.headerBar)
+        SystemBars.bottom(binding.root)
+
         prefs = Prefs(this)
         binding.editApiKey.setText(prefs.apiKey)
         binding.editBaseUrl.setText(prefs.baseUrl)

@@ -68,6 +68,13 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        // Each column keeps clear of the system bars in its own right: the sidebar because
+        // its buttons sit at the foot of the screen, the transcript column because the
+        // message box does. Padding the two rather than the row that holds them is what
+        // lets the sidebar's own background still reach the edges.
+        SystemBars.vertical(binding.columnTranscript)
+        SystemBars.vertical(binding.columnControls)
+
         prefs = Prefs(this)
         adapter = ChatAdapter(this)
         recorder = VoiceRecorder(this)

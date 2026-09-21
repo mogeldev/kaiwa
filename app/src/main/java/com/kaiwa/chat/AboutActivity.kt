@@ -20,6 +20,9 @@ class AboutActivity : AppCompatActivity() {
         val binding = ActivityAboutBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        SystemBars.top(binding.headerBar)
+        SystemBars.bottom(binding.root)
+
         binding.buttonBack.setOnClickListener { finish() }
         binding.textAboutVersion.text = getString(R.string.about_version, BuildConfig.VERSION_NAME)
     }
