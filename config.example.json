@@ -17,7 +17,7 @@
 
   "temperature": 0.7,
   "maxTokens": 65536,
-  "timeoutSeconds": 90,
+  "timeoutSeconds": 180,
   "allowCleartext": false,
   "tools": ["weather", "wikipedia", "air_quality"],
 
