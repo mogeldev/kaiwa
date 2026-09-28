@@ -678,7 +678,7 @@ object ApiClient {
             "Can't resolve that server address. Check the Base URL and your connection."
         is SocketTimeoutException ->
             "The request timed out. Raise it in the config: timeoutSeconds for chat, " +
-                "transcribeTimeoutSeconds for voice."
+                "transcribe.timeoutSeconds or transcribeCloud.timeoutSeconds for voice."
         is ConnectException ->
             "Couldn't connect. If a permission prompt appeared, allow network access and retry."
         is SSLException ->
