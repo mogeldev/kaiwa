@@ -330,8 +330,9 @@ Partial files for other providers; anything absent keeps its current value.
   reopening it shows **Thinking…** (or **Transcribing…**) again. Other chats stay free to use.
 - **Storage**: `filesDir/chats/index.json` (id, title, last update) plus one `<id>.json` per
   chat (role, content, time, tokens, reasoning). Every file is replaced in one step through
-  `AtomicFile`, and a missing or unreadable index is rebuilt from the chat files. The
-  single-chat `conversation.json` of old builds is folded into the first chat and kept as
+  `AtomicFile`, and a missing or unreadable index is rebuilt from the chat files. The index is
+  read once and then kept in memory, and each save writes it once. The single-chat
+  `conversation.json` of old builds is folded into the first chat and kept as
   `conversation.json.migrated`.
 - Settings live in `shared_prefs/kaiwa.xml`. Both are private to the app; `allowBackup` is on,
   so a device backup can include them, API keys and all.
@@ -588,6 +589,7 @@ Kaiwa/
     │   ├── ConfigImporter.kt      # validates and applies an imported config
     │   ├── Prefs.kt               # every setting, both voice endpoints included
     │   ├── ApiClient.kt           # chat, models, transcription; HttpURLConnection + org.json
+    │   ├── Http.kt                # the tools' GET, the User-Agent, a failed lookup in words
     │   ├── Urls.kt                # http:// or https://, blind to case
     │   ├── VoiceRecorder.kt       # MediaRecorder -> AAC in MPEG-4
     │   ├── Tool.kt                # what a tool is, and the ones that exist

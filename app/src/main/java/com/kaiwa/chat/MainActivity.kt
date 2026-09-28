@@ -441,7 +441,6 @@ class MainActivity : KeypadActivity() {
     private fun deliverTo(target: String, text: String) {
         val stored = ChatStore.loadMessages(this, target)
         stored.add(Message(Message.ROLE_USER, text, time = System.currentTimeMillis()))
-        ChatStore.nameFromFirstMessage(this, target, text)
 
         // File the question before asking, for the same reason send() does.
         ChatStore.saveMessages(this, target, stored)
@@ -490,10 +489,6 @@ class MainActivity : KeypadActivity() {
     private fun ask(text: String) {
         messages.add(Message(Message.ROLE_USER, text, time = System.currentTimeMillis()))
 
-        // The first message names an untitled chat, so no title ever has to be typed.
-        // The name shows in the chat list; the chat screen itself is never titled.
-        ChatStore.nameFromFirstMessage(this, chatId, text)
-
         // Show a placeholder while the request is in flight, then replace it.
         messages.add(Message(Message.ROLE_ASSISTANT, "", pending = true))
 
@@ -503,7 +498,8 @@ class MainActivity : KeypadActivity() {
         scrollToBottom()
 
         // File the question now rather than when the reply lands: the user may have moved
-        // to another chat by then, and this one would otherwise lose what was asked.
+        // to another chat by then, and this one would otherwise lose what was asked. The
+        // save also names an untitled chat after it, so no title ever has to be typed.
         ChatStore.saveMessages(this, chatId, messages)
 
         // Snapshot the history and the settings: the worker thread must read neither live.
@@ -637,7 +633,7 @@ class MainActivity : KeypadActivity() {
     }
 
     private fun refresh() {
-        adapter.submit(messages.toList())
+        adapter.submit(messages)
         updateEmptyState()
     }
 

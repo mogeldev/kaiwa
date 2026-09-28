@@ -34,9 +34,23 @@ object ChatStore {
     private const val LEGACY_FILE = "conversation.json"
     private const val TITLE_MAX = 38
 
+    /**
+     * The index as last read or written. The app is one process and this object the only
+     * thing that writes the index, so once it has been read the file only ever needs
+     * writing: a sent message used to read and parse it three times over, on the UI thread
+     * of a Snapdragon 210. Everything here runs on the main thread.
+     */
+    private var index: List<ChatMeta>? = null
+
+    /** Whether the chats directory is known to exist, so it is not looked up on every call. */
+    private var dirReady = false
+
     private fun dir(context: Context): File {
         val d = File(context.filesDir, DIR)
-        if (!d.exists()) d.mkdirs()
+        if (!dirReady) {
+            if (!d.exists()) d.mkdirs()
+            dirReady = true
+        }
         return d
     }
 
@@ -77,6 +91,7 @@ object ChatStore {
 
     /** Newest activity first. */
     fun listChats(context: Context): List<ChatMeta> {
+        index?.let { return it }
         val text = try {
             read(indexFile(context))
         } catch (e: Exception) {
@@ -86,7 +101,7 @@ object ChatStore {
         // their files are still there. Handing back an empty list would let the next save
         // write an index of one new chat over them, so they are listed again from the files.
         val chats = text?.let { parseIndex(it) } ?: return rebuildIndex(context)
-        return chats.sortedByDescending { it.updated }
+        return chats.sortedByDescending { it.updated }.also { index = it }
     }
 
     private fun parseIndex(json: String): List<ChatMeta>? = try {
@@ -120,10 +135,13 @@ object ChatStore {
         return chats
     }
 
+    /** Memory first, then the file: the file can fail, and the list on screen should not. */
     private fun writeIndex(context: Context, chats: List<ChatMeta>) {
+        val sorted = chats.sortedByDescending { it.updated }
+        index = sorted
         try {
             val arr = JSONArray()
-            chats.sortedByDescending { it.updated }.forEach { c ->
+            sorted.forEach { c ->
                 arr.put(JSONObject().put("id", c.id).put("title", c.title).put("updated", c.updated))
             }
             write(indexFile(context), arr.toString())
@@ -134,11 +152,16 @@ object ChatStore {
 
     // ---- lifecycle ----
 
+    /** Listed first, then given its empty file - one index write, not the two a save costs. */
     fun createChat(context: Context): ChatMeta {
         val id = uniqueId(context)
         val chat = ChatMeta(id, UNTITLED, System.currentTimeMillis())
         writeIndex(context, listChats(context) + chat)
-        saveMessages(context, id, emptyList())
+        try {
+            write(chatFile(context, id), "[]")
+        } catch (e: Exception) {
+            // A chat with no file yet loads as empty, which is what it is.
+        }
         return chat
     }
 
@@ -204,12 +227,11 @@ object ChatStore {
             val chats = listChats(context)
             if (chats.none { it.id == id }) return
 
-            val arr = JSONArray()
-            messages.asSequence()
+            val kept = messages
                 .filter { !it.pending && !it.isError && it.content.isNotBlank() }
-                .toList()
                 .takeLast(MAX_MESSAGES)
-                .forEach { m ->
+            val arr = JSONArray()
+            kept.forEach { m ->
                     val o = JSONObject().put("role", m.role).put("content", m.content)
                     // Written only when there is something to write, so a file saved by a
                     // build that knew nothing of these differs by nothing but the keys.
@@ -222,9 +244,19 @@ object ChatStore {
                 }
             write(chatFile(context, id), arr.toString())
 
-            // Marks the chat as just used, which is what orders the list.
+            // Marks the chat as just used, which is what orders the list - and names an
+            // untitled one after the first thing said in it, in the same write, so no title
+            // ever has to be typed and the index is written once per save.
             val now = System.currentTimeMillis()
-            writeIndex(context, chats.map { if (it.id == id) it.copy(updated = now) else it })
+            val said = kept.firstOrNull { it.isUser }?.content
+            writeIndex(context, chats.map { chat ->
+                when {
+                    chat.id != id -> chat
+                    chat.title == UNTITLED && said != null ->
+                        chat.copy(updated = now, title = titleFrom(said))
+                    else -> chat.copy(updated = now)
+                }
+            })
         } catch (e: Exception) {
             // Losing a save is not worth crashing over.
         }

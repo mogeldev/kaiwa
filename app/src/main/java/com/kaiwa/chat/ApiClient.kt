@@ -2,10 +2,7 @@ package com.kaiwa.chat
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
 import java.io.File
-import java.io.InputStream
-import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.ConnectException
 import java.net.HttpURLConnection
@@ -423,7 +420,7 @@ object ApiClient {
                 }
 
                 setRequestProperty("Accept", "application/json")
-                setRequestProperty("User-Agent", "Kaiwa/${BuildConfig.VERSION_NAME} (Android)")
+                setRequestProperty("User-Agent", USER_AGENT)
 
                 // Likewise a header set to null: left out rather than sent as "null".
                 val headers = parseObject(extraHeaders)
@@ -444,11 +441,11 @@ object ApiClient {
 
             val code = conn.responseCode
             when (code) {
-                in 200..299 -> onSuccess(readAll(conn.inputStream))
+                in 200..299 -> onSuccess(readUtf8(conn.inputStream))
                 in 300..399 -> Result.Failure(
                     describeRedirect(code, conn.getHeaderField("Location"))
                 )
-                else -> Result.Failure(describeHttpError(code, readAll(conn.errorStream)))
+                else -> Result.Failure(describeHttpError(code, readUtf8(conn.errorStream)))
             }
         } catch (e: Exception) {
             Result.Failure(describeThrowable(e))
@@ -587,11 +584,6 @@ object ApiClient {
         JSONObject(json)
     } catch (e: Exception) {
         JSONObject()
-    }
-
-    private fun readAll(stream: InputStream?): String {
-        if (stream == null) return ""
-        return BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
     }
 
     /**

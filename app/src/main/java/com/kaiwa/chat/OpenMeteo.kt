@@ -2,13 +2,6 @@ package com.kaiwa.chat
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.SocketTimeoutException
-import java.net.URL
-import java.net.URLEncoder
-import java.net.UnknownHostException
 import java.util.Locale
 
 /**
@@ -75,9 +68,9 @@ object Weather : Tool {
             "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m" +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max," +
             "sunrise,sunset,uv_index_max" +
-            "&forecast_days=3&timezone=${encode(place.timezone)}"
+            "&forecast_days=3&timezone=${urlEncode(place.timezone)}"
 
-        val json = JSONObject(get(url))
+        val json = JSONObject(httpGet(url))
         val current = json.getJSONObject("current")
         val daily = json.getJSONObject("daily")
         val days = daily.getJSONArray("time")
@@ -163,9 +156,9 @@ object AirQuality : Tool {
         val url = "$AIR?latitude=${place.latitude}&longitude=${place.longitude}" +
             "&current=european_aqi,pm2_5,pm10," +
             "alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,ragweed_pollen" +
-            "&timezone=${encode(place.timezone)}"
+            "&timezone=${urlEncode(place.timezone)}"
 
-        val current = JSONObject(get(url)).getJSONObject("current")
+        val current = JSONObject(httpGet(url)).getJSONObject("current")
 
         val out = StringBuilder()
         out.append("Air for ").append(place.label).append('\n')
@@ -249,8 +242,8 @@ private data class Place(
  */
 private fun geocode(location: String): Place? {
     val url = "https://geocoding-api.open-meteo.com/v1/search" +
-        "?name=${encode(location)}&count=1&language=en&format=json"
-    val results = JSONObject(get(url)).optJSONArray("results") ?: return null
+        "?name=${urlEncode(location)}&count=1&language=en&format=json"
+    val results = JSONObject(httpGet(url)).optJSONArray("results") ?: return null
     if (results.length() == 0) return null
 
     val first = results.getJSONObject(0)
@@ -268,25 +261,8 @@ private fun geocode(location: String): Place? {
     )
 }
 
-/** Shared by every tool here so they fail the same way, in words the model can repeat. */
-private fun lookupFailed(e: Exception): String = "The lookup could not run: ${reason(e)}."
-
-private fun get(url: String): String {
-    val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = TIMEOUT_MS
-        readTimeout = TIMEOUT_MS
-        setRequestProperty("Accept", "application/json")
-        setRequestProperty("User-Agent", "Kaiwa/${BuildConfig.VERSION_NAME} (Android)")
-    }
-    return try {
-        if (conn.responseCode !in 200..299) {
-            throw IllegalStateException("HTTP ${conn.responseCode}")
-        }
-        BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
-    } finally {
-        conn.disconnect()
-    }
-}
+/** Both tools here fail the same way, in words the model can repeat. */
+private fun lookupFailed(e: Exception): String = lookupFailed(e, "the service")
 
 /**
  * One decimal place, forced to a full stop rather than the device's locale. A comma
@@ -313,14 +289,4 @@ private fun describe(code: Int): String = when (code) {
     95 -> "thunderstorm"
     96, 99 -> "thunderstorm with hail"
     else -> "weather code $code"
-}
-
-private const val TIMEOUT_MS = 20_000
-
-private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
-
-private fun reason(e: Exception): String = when (e) {
-    is UnknownHostException -> "it could not reach the service"
-    is SocketTimeoutException -> "the service did not answer in time"
-    else -> e.message ?: e.javaClass.simpleName
 }

@@ -2,13 +2,6 @@ package com.kaiwa.chat
 
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.SocketTimeoutException
-import java.net.URL
-import java.net.URLEncoder
-import java.net.UnknownHostException
 import java.util.Locale
 
 /**
@@ -25,8 +18,6 @@ import java.util.Locale
 object Wikipedia : Tool {
 
     override val name = "wikipedia"
-
-    private const val TIMEOUT_MS = 20_000
 
     override fun declaration(): JSONObject = JSONObject()
         .put("type", "function")
@@ -88,19 +79,19 @@ object Wikipedia : Tool {
         return try {
             summary(language, topic)
         } catch (e: Exception) {
-            "The lookup could not run: ${reason(e)}."
+            lookupFailed(e, "Wikipedia")
         }
     }
 
     private fun summary(language: String, topic: String): String {
         val url = "https://$language.wikipedia.org/w/api.php" +
             "?action=query&format=json&formatversion=2" +
-            "&generator=search&gsrsearch=${encode(topic)}&gsrlimit=1" +
+            "&generator=search&gsrsearch=${urlEncode(topic)}&gsrlimit=1" +
             "&prop=extracts&exintro=1&explaintext=1"
 
         // formatversion=2 is why `pages` is an array here rather than an object keyed by
         // page id, which saves unpacking a single unpredictable key.
-        val page = JSONObject(get(url))
+        val page = JSONObject(httpGet(url))
             .optJSONObject("query")
             ?.optJSONArray("pages")
             ?.optJSONObject(0)
@@ -110,30 +101,5 @@ object Wikipedia : Tool {
         if (text.isEmpty()) return "No Wikipedia article was found for \"$topic\"."
 
         return page.optString("title").trim() + "\n\n" + text
-    }
-
-    private fun get(url: String): String {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "Kaiwa/${BuildConfig.VERSION_NAME} (Android)")
-        }
-        return try {
-            if (conn.responseCode !in 200..299) {
-                throw IllegalStateException("HTTP ${conn.responseCode}")
-            }
-            BufferedReader(InputStreamReader(conn.inputStream, Charsets.UTF_8)).use { it.readText() }
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
-
-    private fun reason(e: Exception): String = when (e) {
-        is UnknownHostException -> "it could not reach Wikipedia"
-        is SocketTimeoutException -> "Wikipedia did not answer in time"
-        else -> e.message ?: e.javaClass.simpleName
     }
 }
