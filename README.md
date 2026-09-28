@@ -572,6 +572,7 @@ Kaiwa/
 ├── gradle/wrapper/                # Gradle 9.7.1
 ├── dev.ps1                        # build + install + launch, on emulator or phone
 ├── config.example.json            # every setting, chat and voice
+├── CLAUDE.md                      # context and working rules for Claude Code sessions
 ├── kaiwa-release.jks              # the release signing key, committed on purpose
 ├── keystore.properties            # its password
 └── app/src/main/
