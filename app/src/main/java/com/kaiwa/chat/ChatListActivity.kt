@@ -5,7 +5,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import com.kaiwa.chat.databinding.ActivityChatListBinding
 
 /**
@@ -16,7 +15,7 @@ import com.kaiwa.chat.databinding.ActivityChatListBinding
  * change in onResume and loads it. That keeps the two screens from having to hand results
  * back and forth through an Intent.
  */
-class ChatListActivity : AppCompatActivity() {
+class ChatListActivity : KeypadActivity() {
 
     private lateinit var binding: ActivityChatListBinding
     private lateinit var prefs: Prefs
@@ -46,8 +45,13 @@ class ChatListActivity : AppCompatActivity() {
         adapter.submit(chats)
         binding.listChats.adapter = adapter
 
+        // Told that its rows take focus, the list moves focus from row to row by itself,
+        // scrolls the next one into view, and keeps its own selection on the focused row.
+        binding.listChats.itemsCanFocus = true
+
         // The one way out that does not depend on a system Back key this handset may or may
-        // not have. Up from the first row reaches it, via the focus search below.
+        // not have. Up from the first row reaches it: the list has no row further up, so the
+        // framework's focus search carries the key on to the header.
         binding.buttonBack.setOnClickListener { finish() }
     }
 
@@ -61,22 +65,22 @@ class ChatListActivity : AppCompatActivity() {
     }
 
     /**
-     * The arrow keys are handled here for the same reason [MainActivity] handles them
-     * around the message box: a `ListView` keeps Up and Down for moving its own selection,
-     * so the rows - and the Delete inside each one - never see them.
+     * Right steps into the focused row's Delete, and left steps back out.
      *
-     * Up and down step between rows; right steps into the row's Delete and left steps back
-     * out. Everything else, including the centre key that opens or deletes, is the views'
-     * own business.
+     * Up and down are the list's own, now that it knows its rows take focus. They used to be
+     * handled here, by hand, which left the list's selection wherever it was: at either end
+     * of the rows laid out the key fell through to the list, which then spent the presses
+     * walking that invisible selection - so Up from the top row took one extra press for
+     * every row between the top and the open chat before it reached the header. Left and
+     * right the list cannot do, because the Delete sits inside its row rather than beside it.
+     * Everything else, including the centre key that opens or deletes, is the views' own
+     * business.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
         val focused = currentFocus ?: return super.dispatchKeyEvent(event)
 
         when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> if (stepRow(focused, -1)) return true
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (stepRow(focused, 1)) return true
-
             KeyEvent.KEYCODE_DPAD_RIGHT -> {
                 val delete = rowFor(focused)?.findViewById<View>(R.id.buttonRowDelete)
                 if (delete != null && focused !== delete) {
@@ -108,16 +112,6 @@ class ChatListActivity : AppCompatActivity() {
     /** The rows currently laid out, in the order the adapter gave them. */
     private fun rows(): List<View> =
         (0 until binding.listChats.childCount).map { binding.listChats.getChildAt(it) }
-
-    /** Moves to the row [delta] away, or gives the key back to the list at the ends. */
-    private fun stepRow(from: View, delta: Int): Boolean {
-        val row = rowFor(from) ?: return false
-        val index = rows().indexOf(row)
-        if (index < 0) return false
-        val target = rows().getOrNull(index + delta) ?: return false
-        target.requestFocus()
-        return true
-    }
 
     /**
      * Puts the keypad on [chatId]'s row, falling back to the first one.
@@ -162,6 +156,7 @@ class ChatListActivity : AppCompatActivity() {
             .setMessage(getString(R.string.delete_chat_message, chat.title))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.action_delete) { _, _ -> delete(chat) }
+            .keepingSendKey()
             .show()
     }
 

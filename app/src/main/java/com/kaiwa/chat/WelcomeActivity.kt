@@ -6,7 +6,6 @@ import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import com.kaiwa.chat.databinding.ActivityWelcomeBinding
 
 /**
@@ -20,7 +19,7 @@ import com.kaiwa.chat.databinding.ActivityWelcomeBinding
  * [MainActivity] starts this only while [Prefs.isConfigured] is false, and this finishes
  * as soon as it becomes true, so the screen is gone for good once setup is done.
  */
-class WelcomeActivity : AppCompatActivity() {
+class WelcomeActivity : KeypadActivity() {
 
     private lateinit var binding: ActivityWelcomeBinding
     private lateinit var prefs: Prefs
@@ -83,6 +82,7 @@ class WelcomeActivity : AppCompatActivity() {
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 if (prefs.isConfigured) startChatting() else showStillUnconfigured()
             }
+            .keepingSendKey()
             .show()
     }
 

@@ -12,7 +12,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.kaiwa.chat.databinding.ActivityMainBinding
 import java.lang.ref.WeakReference
@@ -29,7 +28,7 @@ import java.lang.ref.WeakReference
  * A new install never sees this screen until it is configured - onCreate hands over to
  * [WelcomeActivity] first.
  */
-class MainActivity : AppCompatActivity() {
+class MainActivity : KeypadActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var prefs: Prefs
@@ -54,6 +53,12 @@ class MainActivity : AppCompatActivity() {
 
     /** The "Transcribing..." row, kept so it can be taken down again. */
     private var transcribingRow: Message? = null
+
+    /**
+     * A transcript that arrived while a reply was still on its way - the chat it belongs to,
+     * and the words - sent the moment that reply lands.
+     */
+    private var queued: Pair<String, String>? = null
 
     /** Stops a recording that has run to its limit, so a forgotten one cannot run away. */
     private val autoStop = Runnable { finishRecording() }
@@ -380,12 +385,13 @@ class MainActivity : AppCompatActivity() {
                     // empty message would look like nothing happened at all.
                     text.isBlank() -> toast(R.string.mic_nothing_transcribed)
 
-                    // The usual path: the words go into the input box and straight out
-                    // again, so a recording is one press to start and one to send.
-                    screen != null -> {
-                        screen.binding.editInput.setText(text)
-                        screen.send()
-                    }
+                    // The chat was deleted while the words were on their way, and it stays
+                    // deleted: nothing is sent, and nothing is filed.
+                    !ChatStore.exists(applicationContext, target) -> Unit
+
+                    // The usual path: the words go straight out, so a recording is one
+                    // press to start and one to send.
+                    screen != null -> screen.sendTranscript(target, text)
 
                     // The user moved on while the box was thinking. The message belongs
                     // to the chat that asked, not to whichever transcript happens to be
@@ -426,8 +432,15 @@ class MainActivity : AppCompatActivity() {
 
     // ---- sending ----
 
+    /**
+     * Sends what is in the message box.
+     *
+     * The keys that reach this without the button - SEND, ENTER, the IME's own action - keep
+     * to the button's rule: nothing goes out while a reply is on its way, the microphone is
+     * open, or a recording is still being transcribed.
+     */
     private fun send() {
-        if (sending) return
+        if (sending || recording || transcribing) return
 
         val text = binding.editInput.text.toString().trim()
         if (text.isEmpty()) return
@@ -439,6 +452,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.editInput.setText("")
+        ask(text)
+    }
+
+    /**
+     * Sends [text] as the user's next message in the chat on screen, and files the reply when
+     * it lands. [send] brings it from the message box; a transcript comes here directly.
+     */
+    private fun ask(text: String) {
         messages.add(Message(Message.ROLE_USER, text, time = System.currentTimeMillis()))
 
         // The first message names an untitled chat, so no title ever has to be typed.
@@ -469,8 +490,38 @@ class MainActivity : AppCompatActivity() {
                 sending = false
                 updateControls()
                 fileReply(askedIn, replyFrom(result), placeholder)
+                releaseQueued()
             }
         }.start()
+    }
+
+    /**
+     * Sends a transcript into the chat on screen.
+     *
+     * Straight to [ask] rather than through the message box: the box would cut a long
+     * transcript down to its 4000 characters, and replace whatever was typed there while the
+     * recording was being transcribed. A reply that is still on its way is waited for.
+     */
+    private fun sendTranscript(target: String, text: String) {
+        when {
+            // Not set up any more - an import can unset the key. The words go into the box,
+            // where they are kept, and send() says what is missing.
+            !prefs.isConfigured -> {
+                binding.editInput.setText(text)
+                send()
+            }
+            sending -> queued = target to text
+            else -> ask(text)
+        }
+    }
+
+    /** Sends the transcript that arrived while a reply was on its way, now that it has landed. */
+    private fun releaseQueued() {
+        val (target, text) = queued ?: return
+        queued = null
+        if (!ChatStore.exists(applicationContext, target)) return
+        val screen = live?.get()?.takeIf { it.chatId == target }
+        if (screen != null) screen.sendTranscript(target, text) else deliverTo(target, text)
     }
 
     private fun replyFrom(result: ApiClient.Result): Message = when (result) {
@@ -486,7 +537,9 @@ class MainActivity : AppCompatActivity() {
             role = Message.ROLE_ASSISTANT,
             content = result.message,
             isError = true,
-            time = System.currentTimeMillis()
+            time = System.currentTimeMillis(),
+            tokensIn = result.promptTokens,
+            tokensOut = result.completionTokens
         )
     }
 
@@ -509,6 +562,11 @@ class MainActivity : AppCompatActivity() {
             ChatStore.saveMessages(screen, target, screen.messages)
             screen.refresh()
             screen.scrollToBottom()
+        } else if (reply.isError) {
+            // A chat that is not on screen has nowhere to show an error row, and an error row
+            // is never saved. So it is said here, and the chat is left as it was - rather than
+            // moved to the top of the list as though an answer had arrived.
+            toast(reply.content)
         } else {
             val waiting = ChatStore.loadMessages(applicationContext, target)
             waiting.add(reply)

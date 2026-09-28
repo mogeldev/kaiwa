@@ -48,7 +48,8 @@
         The list itself is deliberately not focusable, and its rows are: a ListView that
         holds focus keeps the D-pad to itself for moving its own selection, which leaves
         the rows - and the Delete inside each one - unreachable. With the list out of the
-        way, the arrows move between rows and Right moves into the Delete.
+        way, and told in ChatListActivity that its rows take focus, Up and Down move focus
+        between rows and Right moves into the Delete.
     -->
     <ListView
         android:id="@+id/listChats"

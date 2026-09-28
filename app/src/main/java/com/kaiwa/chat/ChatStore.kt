@@ -142,6 +142,9 @@ object ChatStore {
         return chat
     }
 
+    /** Whether [id] is still a chat, rather than one deleted since it was last looked at. */
+    fun exists(context: Context, id: String): Boolean = listChats(context).any { it.id == id }
+
     fun deleteChat(context: Context, id: String) {
         AtomicFile(chatFile(context, id)).delete()
         writeIndex(context, listChats(context).filterNot { it.id == id })
@@ -190,6 +193,12 @@ object ChatStore {
 
     fun saveMessages(context: Context, id: String, messages: List<Message>) {
         try {
+            // A deleted chat stays deleted. A reply still on its way when its chat was deleted
+            // would otherwise write the conversation back to disk - as a file no index lists,
+            // so nothing would ever show it again, or remove it.
+            val chats = listChats(context)
+            if (chats.none { it.id == id }) return
+
             val arr = JSONArray()
             messages.asSequence()
                 .filter { !it.pending && !it.isError && it.content.isNotBlank() }
@@ -207,20 +216,13 @@ object ChatStore {
                     arr.put(o)
                 }
             write(chatFile(context, id), arr.toString())
-            touch(context, id)
+
+            // Marks the chat as just used, which is what orders the list.
+            val now = System.currentTimeMillis()
+            writeIndex(context, chats.map { if (it.id == id) it.copy(updated = now) else it })
         } catch (e: Exception) {
             // Losing a save is not worth crashing over.
         }
-    }
-
-    /** Marks a chat as just used, which is what orders the list. */
-    private fun touch(context: Context, id: String) {
-        val chats = listChats(context)
-        if (chats.none { it.id == id }) return
-        writeIndex(
-            context,
-            chats.map { if (it.id == id) it.copy(updated = System.currentTimeMillis()) else it }
-        )
     }
 
     private fun parse(json: String): MutableList<Message> {

@@ -323,12 +323,18 @@ object ConfigImporter {
         if (root.has("auth") && auth == null) {
             throw Invalid("\"auth\" must be a JSON object with optional \"header\" and \"scheme\".")
         }
-        val authHeader = auth?.optString("header")?.trim()?.takeIf { it.isNotEmpty() }
-            ?: prefs.authHeader
-        val authScheme = if (auth != null && auth.has("scheme")) {
-            auth.optString("scheme").trim()
-        } else {
-            prefs.authScheme
+        // A null here never becomes the text "null", which is what optString() makes of it. A
+        // null header goes back to the default, since a key needs some header to travel in;
+        // a null scheme is no scheme - a bare key, the same as "" and as transcribe.scheme.
+        val authHeader = when {
+            auth == null || !auth.has("header") -> prefs.authHeader
+            auth.isNull("header") -> Prefs.DEFAULT_AUTH_HEADER
+            else -> auth.optString("header").trim().ifEmpty { prefs.authHeader }
+        }
+        val authScheme = when {
+            auth == null || !auth.has("scheme") -> prefs.authScheme
+            auth.isNull("scheme") -> ""
+            else -> auth.optString("scheme").trim()
         }
         if (auth != null) applied += "auth"
 

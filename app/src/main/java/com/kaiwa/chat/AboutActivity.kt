@@ -1,7 +1,6 @@
 package com.kaiwa.chat
 
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
 import com.kaiwa.chat.databinding.ActivityAboutBinding
 
 /**
@@ -13,7 +12,7 @@ import com.kaiwa.chat.databinding.ActivityAboutBinding
  * There is nothing to focus here but Back, so there is no key handling either - the header
  * button takes focus on the way in and Center leaves.
  */
-class AboutActivity : AppCompatActivity() {
+class AboutActivity : KeypadActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

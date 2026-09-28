@@ -5,7 +5,6 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import com.kaiwa.chat.databinding.ActivitySettingsBinding
 
 /**
@@ -18,7 +17,7 @@ import com.kaiwa.chat.databinding.ActivitySettingsBinding
  * Every row is an ordinary focusable view, so there is no key handling on this screen: the
  * framework's focus search walks the rows, and Up from the first one reaches the Back button.
  */
-class SettingsActivity : AppCompatActivity() {
+class SettingsActivity : KeypadActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
     private lateinit var prefs: Prefs
@@ -65,6 +64,7 @@ class SettingsActivity : AppCompatActivity() {
             .setTitle(report.title)
             .setMessage(report.message)
             .setPositiveButton(android.R.string.ok, null)
+            .keepingSendKey()
             .show()
     }
 }

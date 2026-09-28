@@ -126,7 +126,8 @@ stops one - because the column is narrow and there is nowhere for a second contr
 - **Any number of chats.** Switch and delete them from the list - each row has its own
   Delete - and start a new one from the sidebar's **+**. Every chat takes its name from the
   first message sent, so a title never has to be typed on a numeric keypad.
-- **The SEND key sends.** `ENTER` sends too, while the input has focus.
+- **The SEND key sends.** `ENTER` sends too, while the input has focus. Everywhere else SEND
+  does nothing, rather than falling through to the phone and opening its dialer.
 - **Voice input.** The 🎤 button records, a speech-to-text endpoint transcribes it, and the
   words go straight out as a message - no typing at all. See [Voice input](#voice-input).
 - **Answers it has to look up.** With `"tools": [...]` the model can ask the app for the
@@ -372,9 +373,9 @@ handset, and `Download` is four presses down from the top level.
 | `baseUrl` | `https://api.deepseek.com` | Must start with `http://` or `https://` |
 | `model` | `deepseek-flash` | Cannot be blank |
 | `apiKey` | `""` | Blank is tolerated only for cleartext endpoints |
-| `systemPrompt` | built-in short-reply prompt | The date and time is appended to it on every request |
-| `auth.header` | `Authorization` | Azure wants `api-key` |
-| `auth.scheme` | `Bearer` | `""` sends a bare key, as Azure wants |
+| `systemPrompt` | built-in short-reply prompt | The date and time is appended to it on every request; blank sends no system message, and the date goes with the question instead |
+| `auth.header` | `Authorization` | Azure wants `api-key`; `null` restores `Authorization` |
+| `auth.scheme` | `Bearer` | `""` or `null` sends a bare key, as Azure wants |
 | `headers` | `{}` | Extra request headers, e.g. OpenRouter's `HTTP-Referer` |
 | `query` | `{}` | Extra URL parameters, e.g. Azure's `api-version` |
 | `body` | `{}` | Extra request fields; merged last, so it wins |
@@ -489,9 +490,11 @@ never has to be typed on a numeric keypad. It stays "New chat" until it has one.
 The list has no bottom bar and nothing to select: every row carries its own Delete, and the
 row itself is what opens the chat. That costs the usual `ListView` behaviour - a row holding
 a focusable button stops delivering item clicks, and the list stops drawing its selector -
-so the row takes the highlight instead, and `ChatListActivity.dispatchKeyEvent` moves focus
-itself, because a `ListView` keeps Up and Down for moving its own selection. Up and down step
-between rows, right steps into that row's Delete, and left steps back out.
+so the row takes the highlight instead. The list is told that its rows take focus
+(`itemsCanFocus`), which lets it move focus from row to row with Up and Down itself - scrolling
+the next one into view and keeping its own selection on the focused row - and
+`ChatListActivity.dispatchKeyEvent` only adds the step right into that row's Delete and left
+back out, which the list cannot do because the Delete sits inside its row.
 
 Storage is an index plus one file per chat, not a single document:
 
@@ -503,8 +506,9 @@ filesDir/chats/
 
 One file per chat means sending a message rewrites only that conversation, which keeps
 every save small and bounded on a Snapdragon 210, and a chat that gets corrupted cannot
-take the others down with it. Deleting a chat removes its file; deleting the last one
-creates a fresh empty chat, so there is always somewhere to type.
+take the others down with it. Deleting a chat removes its file, and a reply or a transcript
+still on its way to it is dropped rather than writing it back; deleting the last one creates
+a fresh empty chat, so there is always somewhere to type.
 
 Every file is replaced in one step through `AtomicFile`, so a kill or a full disk in the middle
 of a save leaves the previous version behind rather than an empty file. The index is the one
@@ -594,7 +598,10 @@ Four decisions worth recording, because each is a rule rather than a preference:
   behind it, where the model sent any - reach `ChatStore`, so a chat file never grows a
   transcript of plumbing the user never saw.
 - **Three tool rounds, then it must answer.** Generous for a couple of lookups, and it stops a
-  model that loops from spending an API quota on its own initiative.
+  model that loops from spending an API quota on its own initiative. The last request still
+  declares the tools but sets `"tool_choice": "none"`, so the model answers with what it has
+  rather than the whole turn failing; only a server that ignores that is cut off, with an
+  error that still carries the tokens spent.
 
 The date line has one price worth knowing about. It changes the system message, which is the
 first thing in every request, and providers cache on a prefix: a prompt whose opening line
@@ -633,7 +640,10 @@ silent screen would look like a hang. Silence, or speech the model can make noth
 reports `No speech was recognised` and sends nothing instead of an empty message.
 
 If the user opens another chat while that is in flight, the words are filed under the chat
-that recorded them, rather than being sent into whichever transcript happens to be open.
+that recorded them, rather than being sent into whichever transcript happens to be open. If a
+reply is still on its way when they arrive, they wait for it and go out the moment it lands.
+Either way they go straight to the chat, not through the message box, so nothing typed there
+in the meantime is lost and a long transcript is not cut to the box's 4000 characters.
 
 ### The endpoint
 
@@ -914,6 +924,7 @@ Kaiwa/
     │   ├── ApiSettingsActivity.kt # key, base URL, model, system prompt; SEND key = Test
     │   ├── AboutActivity.kt       # what this is and which build
     │   ├── SystemBars.kt          # keeps every screen clear of the status and nav bars
+    │   ├── KeypadActivity.kt      # every screen's base: the SEND key never reaches the dialer
     │   ├── ConfigImporter.kt      # validates and applies the imported config
     │   ├── ApiClient.kt           # chat + transcription; HttpURLConnection + org.json
     │   ├── VoiceRecorder.kt       # MediaRecorder -> AAC in MPEG-4, for voice input

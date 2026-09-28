@@ -6,7 +6,6 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
-import androidx.appcompat.app.AppCompatActivity
 import com.kaiwa.chat.databinding.ActivityApiSettingsBinding
 
 /**
@@ -18,7 +17,7 @@ import com.kaiwa.chat.databinding.ActivityApiSettingsBinding
  *
  * Reached from the Settings menu, which is why this is not the screen named for Settings.
  */
-class ApiSettingsActivity : AppCompatActivity() {
+class ApiSettingsActivity : KeypadActivity() {
 
     private lateinit var binding: ActivityApiSettingsBinding
     private lateinit var prefs: Prefs

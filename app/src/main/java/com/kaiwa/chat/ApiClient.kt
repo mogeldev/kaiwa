@@ -55,7 +55,15 @@ object ApiClient {
             val reasoning: String = ""
         ) : Result()
 
-        data class Failure(val message: String) : Result()
+        /**
+         * The tokens are what the turn had cost before it failed: a failure in the third
+         * tool round comes after two rounds that were billed all the same.
+         */
+        data class Failure(
+            val message: String,
+            val promptTokens: Int = 0,
+            val completionTokens: Int = 0
+        ) : Result()
     }
 
     private const val CONNECT_TIMEOUT_MS = 15_000
@@ -64,6 +72,9 @@ object ApiClient {
     private const val EMPTY_OBJECT = "{}"
     private const val CRLF = "\r\n"
     private const val REASONING = "reasoning_content"
+
+    /** How much of a body that is not a chat reply goes into the error saying so. */
+    private const val EXCERPT_CHARS = 160
 
     /**
      * How many times the model may ask for a tool before it is made to answer. Three is
@@ -118,11 +129,16 @@ object ApiClient {
         var promptTokens = 0
         var completionTokens = 0
 
-        // One pass more than there are tool rounds, so the last request is always free to
-        // answer in words, and a model that only ever asks for tools gets cut off.
+        // One pass more than there are tool rounds. The last one still declares the tools,
+        // since the conversation refers to them, but forbids calling one: the model has to
+        // answer with what it has rather than be cut off after every round was paid for.
         repeat(MAX_TOOL_ROUNDS + 1) { round ->
-            val raw = when (val posted = post(prefs, endpoint, messages)) {
-                is Result.Failure -> return posted
+            val last = round == MAX_TOOL_ROUNDS
+            val raw = when (val posted = post(prefs, endpoint, messages, forbidTools = last)) {
+                is Result.Failure -> return posted.copy(
+                    promptTokens = promptTokens,
+                    completionTokens = completionTokens
+                )
                 is Result.Success -> posted.content
             }
 
@@ -140,16 +156,27 @@ object ApiClient {
             val calls = message?.optJSONArray("tool_calls")
 
             if (calls == null || calls.length() == 0) {
+                // A refusal is the model's answer too, only carried in a field of its own.
+                val content = contentOf(message)
+                    .ifBlank { message?.let { textOf(it, "refusal") }.orEmpty() }
+                if (content.isBlank()) {
+                    return Result.Failure(noAnswer(response, raw), promptTokens, completionTokens)
+                }
                 return Result.Success(
-                    content = extractContent(response),
+                    content = content,
                     promptTokens = promptTokens,
                     completionTokens = completionTokens,
                     reasoning = reasoningOf(message)
                 )
             }
 
-            if (round == MAX_TOOL_ROUNDS) {
-                return Result.Failure("The model kept asking for tools instead of answering.")
+            // Only a server that ignored "tool_choice": "none" gets here.
+            if (last) {
+                return Result.Failure(
+                    "The model kept asking for tools instead of answering.",
+                    promptTokens,
+                    completionTokens
+                )
             }
 
             // The assistant's own turn goes back first: the API rejects a tool result
@@ -163,8 +190,13 @@ object ApiClient {
         return Result.Failure("The model never answered.")
     }
 
-    private fun post(prefs: Prefs, endpoint: String, messages: JSONArray): Result {
-        val json = buildBody(prefs, messages).toByteArray(Charsets.UTF_8)
+    private fun post(
+        prefs: Prefs,
+        endpoint: String,
+        messages: JSONArray,
+        forbidTools: Boolean
+    ): Result {
+        val json = buildBody(prefs, messages, forbidTools).toByteArray(Charsets.UTF_8)
         return request(
             prefs, "POST", endpoint,
             Body(json.size, JSON_CONTENT_TYPE) { it.write(json) }
@@ -173,7 +205,7 @@ object ApiClient {
 
     /** The assistant's turn, put back with its tool calls so the results have context. */
     private fun echoOf(message: JSONObject, calls: JSONArray): JSONObject {
-        val text = message.optString("content").orEmpty()
+        val text = contentOf(message)
         val echo = JSONObject()
             .put("role", Message.ROLE_ASSISTANT)
             .put("content", if (text.isBlank()) JSONObject.NULL else text)
@@ -186,14 +218,32 @@ object ApiClient {
         return echo
     }
 
-    /**
-     * The `reasoning_content` a thinking model sent with a message, or "" when it sent none.
-     *
-     * isNull() comes first because Android's optString() turns a JSON null into the string
-     * "null", and a reasoning of "null" sent back would be worse than none at all.
-     */
+    /** The `reasoning_content` a thinking model sent with a message, or "" when it sent none. */
     private fun reasoningOf(message: JSONObject?): String =
-        if (message == null || message.isNull(REASONING)) "" else message.optString(REASONING)
+        message?.let { textOf(it, REASONING) }.orEmpty()
+
+    /**
+     * A string field, or "" when it is missing or null.
+     *
+     * Android's optString() turns a JSON null into the string "null", and OpenAI-style APIs
+     * send exactly that for a tool call's `"content": null` - which then went back to the
+     * model as its own word "null", or showed up in the transcript as the whole reply.
+     */
+    private fun textOf(json: JSONObject, name: String): String =
+        if (json.isNull(name)) "" else json.optString(name)
+
+    /**
+     * A message's text: its content, or its parts joined when the content came as an array
+     * of them, as some providers send it. Parts that are not text - a model's thinking, say -
+     * are left out.
+     */
+    private fun contentOf(message: JSONObject?): String {
+        if (message == null) return ""
+        val parts = message.optJSONArray("content") ?: return textOf(message, "content")
+        return (0 until parts.length())
+            .mapNotNull { parts.optJSONObject(it)?.let { part -> textOf(part, "text") } }
+            .joinToString("")
+    }
 
     /**
      * Runs one requested tool, wrapped as the `tool` turn the API expects back.
@@ -204,12 +254,12 @@ object ApiClient {
      */
     private fun toolResultFor(call: JSONObject): JSONObject {
         val function = call.optJSONObject("function")
-        val name = function?.optString("name").orEmpty()
-        val arguments = function?.optString("arguments").orEmpty()
+        val name = function?.let { textOf(it, "name") }.orEmpty()
+        val arguments = function?.let { textOf(it, "arguments") }.orEmpty()
 
         return JSONObject()
             .put("role", "tool")
-            .put("tool_call_id", call.optString("id"))
+            .put("tool_call_id", textOf(call, "id"))
             .put("content", Tools.run(name, parseObject(arguments)))
     }
 
@@ -311,7 +361,9 @@ object ApiClient {
         val query = if (withQuery) parseObject(prefs.extraQuery) else JSONObject()
         if (query.length() == 0) return target
 
+        // A parameter set to null in the config is left out, not sent as the text "null".
         val encoded = query.keys().asSequence()
+            .filterNot { query.isNull(it) }
             .map { name -> name + "=" + URLEncoder.encode(query.optString(name), "UTF-8") }
             .joinToString("&")
 
@@ -356,8 +408,11 @@ object ApiClient {
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "Kaiwa/${BuildConfig.VERSION_NAME} (Android)")
 
+                // Likewise a header set to null: left out rather than sent as "null".
                 val headers = parseObject(extraHeaders)
-                headers.keys().forEach { name -> setRequestProperty(name, headers.optString(name)) }
+                headers.keys().forEach { name ->
+                    if (!headers.isNull(name)) setRequestProperty(name, headers.optString(name))
+                }
 
                 if (body != null) {
                     doOutput = true
@@ -402,27 +457,67 @@ object ApiClient {
         // and "heute", "morgen" and "diese Woche" are guesses without one - which is most
         // of what makes the weather answers worth having. It is appended rather than
         // prepended so the configured prompt stays the first thing the model reads.
-        val system = buildString {
-            if (prefs.systemPrompt.isNotBlank()) {
-                append(prefs.systemPrompt.trim()).append("\n\n")
-            }
-            append("Current date and time: ").append(now())
+        //
+        // A blank prompt sends no system message at all, which is what a chat template
+        // without a system role needs - Gemma 2's refuses the request outright. The date
+        // then travels at the head of the question instead.
+        val date = "Current date and time: " + now()
+        val prompt = prefs.systemPrompt.trim()
+        if (prompt.isNotEmpty()) {
+            messages.put(
+                JSONObject().put("role", Message.ROLE_SYSTEM).put("content", "$prompt\n\n$date")
+            )
         }
-        messages.put(JSONObject().put("role", Message.ROLE_SYSTEM).put("content", system))
 
-        history.asSequence()
-            .filter { !it.pending && !it.isError && it.content.isNotBlank() }
-            .toList()
-            .takeLast(ChatStore.MAX_MESSAGES)
-            .forEach { message ->
-                val turn = JSONObject().put("role", message.role).put("content", message.content)
-                if (withReasoning && message.reasoning.isNotEmpty()) {
-                    turn.put(REASONING, message.reasoning)
-                }
-                messages.put(turn)
+        val turns = alternating(
+            history.asSequence()
+                .filter { !it.pending && !it.isError && it.content.isNotBlank() }
+                .toList()
+                .takeLast(ChatStore.MAX_MESSAGES)
+        )
+        turns.forEachIndexed { i, message ->
+            val content = if (prompt.isEmpty() && i == turns.lastIndex && message.isUser) {
+                "$date\n\n${message.content}"
+            } else {
+                message.content
             }
+            val turn = JSONObject().put("role", message.role).put("content", content)
+            if (withReasoning && message.reasoning.isNotEmpty()) {
+                turn.put(REASONING, message.reasoning)
+            }
+            messages.put(turn)
+        }
 
         return messages
+    }
+
+    /**
+     * The history as strict chat templates want it: user and assistant taking turns, starting
+     * with the user.
+     *
+     * A reply that fails leaves its question unanswered, so the next question follows it
+     * directly - and a template that enforces the alternation (Gemma's, Mistral's, as served
+     * by LM Studio, llama.cpp or vLLM) then rejects every request in that chat for good. Two
+     * turns in a row from the same side are joined into one instead, and a reply that the
+     * history window happens to start on is left out.
+     */
+    private fun alternating(history: List<Message>): List<Message> {
+        val turns = mutableListOf<Message>()
+        for (message in history) {
+            val previous = turns.lastOrNull()
+            when {
+                previous == null && !message.isUser -> Unit
+                previous != null && previous.role == message.role ->
+                    turns[turns.lastIndex] = previous.copy(
+                        content = previous.content + "\n\n" + message.content,
+                        reasoning = listOf(previous.reasoning, message.reasoning)
+                            .filter { it.isNotEmpty() }
+                            .joinToString("\n\n")
+                    )
+                else -> turns += message
+            }
+        }
+        return turns
     }
 
     /**
@@ -440,7 +535,7 @@ object ApiClient {
         return ZonedDateTime.now().format(format) + " (" + ZoneId.systemDefault().id + ")"
     }
 
-    private fun buildBody(prefs: Prefs, messages: JSONArray): String {
+    private fun buildBody(prefs: Prefs, messages: JSONArray, forbidTools: Boolean): String {
         val root = JSONObject()
             .put("model", prefs.model)
             .put("messages", messages)
@@ -456,6 +551,7 @@ object ApiClient {
         val enabled = enabledTools(prefs)
         if (enabled.isNotEmpty()) {
             root.put("tools", Tools.declarations(enabled))
+            if (forbidTools) root.put("tool_choice", "none")
         }
 
         // Provider-specific fields last, so they can override the standard ones.
@@ -477,16 +573,37 @@ object ApiClient {
         return BufferedReader(InputStreamReader(stream, Charsets.UTF_8)).use { it.readText() }
     }
 
-    /** The replied text, or the reason there is none. Takes the parsed body, not the raw. */
-    private fun extractContent(response: JSONObject): String {
+    /**
+     * Why a successful response carried no answer, for the error row that stands in for one.
+     *
+     * These used to come back as a Success, which put "The server returned an unexpected
+     * response." into the transcript as though the model had said it - saved to the chat file,
+     * sent back as its own words in every later request, and with the server's actual reason
+     * nowhere to be seen. A proxy answering 200 with an error object, an HTML login page, or a
+     * stream the app did not ask for all end up here.
+     */
+    private fun noAnswer(response: JSONObject, raw: String): String {
+        val reason = when (val error = response.opt("error")) {
+            is JSONObject -> textOf(error, "message")
+            is String -> error
+            else -> ""
+        }.trim()
+        if (reason.isNotEmpty()) return "The server answered without a reply: $reason"
+
         val choices = response.optJSONArray("choices")
-            ?: return "The server returned an unexpected response."
-        if (choices.length() == 0) return "The server returned an empty reply."
-        val content = choices.getJSONObject(0)
-            .optJSONObject("message")
-            ?.optString("content")
-            .orEmpty()
-        return content.ifBlank { "(the model returned an empty message)" }
+            ?: return "The server's answer was not a chat reply." + excerpt(raw)
+        if (choices.length() == 0) return "The server returned no reply."
+
+        val finish = choices.optJSONObject(0)?.let { textOf(it, "finish_reason") }.orEmpty()
+        return "The model returned an empty message." +
+            if (finish.isNotEmpty()) " (finish_reason: $finish)" else ""
+    }
+
+    /** The start of a body that is not JSON, so an HTML page can be told from a stream. */
+    private fun excerpt(raw: String): String {
+        val text = raw.trim().replace(Regex("\\s+"), " ")
+        if (text.isEmpty() || text.startsWith("{")) return ""
+        return "\n\n" + text.take(EXCERPT_CHARS) + if (text.length > EXCERPT_CHARS) "\u2026" else ""
     }
 
     /**
@@ -498,7 +615,7 @@ object ApiClient {
      */
     private fun extractTranscript(raw: String): String {
         val json = JSONObject(raw)
-        val text = json.optString("response").ifBlank { json.optString("text") }
+        val text = textOf(json, "response").ifBlank { textOf(json, "text") }
         return text.trim()
     }
 
@@ -519,9 +636,9 @@ object ApiClient {
         } catch (e: Exception) {
             null
         }
-        val detail = json?.optJSONObject("error")?.optString("message").orEmpty()
-            .ifBlank { json?.optString("detail").orEmpty() }
-            .ifBlank { json?.optString("response").orEmpty() }
+        val detail = json?.optJSONObject("error")?.let { textOf(it, "message") }.orEmpty()
+            .ifBlank { json?.let { textOf(it, "detail") }.orEmpty() }
+            .ifBlank { json?.let { textOf(it, "response") }.orEmpty() }
 
         val hint = when (code) {
             401 -> "Check your API key."
