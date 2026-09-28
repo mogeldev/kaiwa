@@ -64,6 +64,7 @@
     <string name="action_test">Test connection</string>
     <string name="testing">Testing\u2026</string>
     <string name="test_failed">Failed:\n%1$s</string>
+    <string name="invalid_base_url">The Base URL has to start with https:// or http://, so it was not saved.</string>
 
     <!--
         First run. The app deliberately does not open onto Settings: on this handset the

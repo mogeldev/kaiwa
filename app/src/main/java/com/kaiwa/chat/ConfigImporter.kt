@@ -19,8 +19,9 @@ import java.io.InputStream
  *
  *  - **Partial files are fine.** Only the fields present are applied; everything else
  *    keeps its current value. A config containing just `{"model": "..."}` is valid.
- *  - **An explicit null unsets a field**, so `"temperature": null` clears a value set
- *    by an earlier import.
+ *  - **An explicit null puts a field back to its default**, so `"temperature": null`
+ *    clears a value set by an earlier import and `"model": null` restores the default
+ *    model. A scheme is the exception: null there is no scheme, a bare key.
  *  - **Validation happens before the first write.** A file that is malformed or has an
  *    out-of-range value changes nothing at all, rather than leaving a half-applied
  *    configuration behind.
@@ -221,28 +222,34 @@ object ConfigImporter {
     private fun buildPlan(root: JSONObject, prefs: Prefs): Plan {
         val applied = mutableListOf<String>()
 
-        val version = root.optInt("version", SUPPORTED_VERSION)
-        if (version != SUPPORTED_VERSION) {
-            throw Invalid(
-                "Unsupported version $version.\nThis build understands version $SUPPORTED_VERSION."
-            )
+        // Absent or null is this version; anything else has to be it, as a whole number.
+        if (root.has("version") && !isUnset(root, "version")) {
+            val version = root.opt("version")
+            if (wholeNumber(version) != SUPPORTED_VERSION) {
+                throw Invalid(
+                    "Unsupported version $version.\n" +
+                        "This build understands version $SUPPORTED_VERSION."
+                )
+            }
         }
 
-        // A present field wins; an absent one keeps whatever is already configured.
-        fun text(name: String, current: String): String =
+        // A present field wins; an absent one keeps whatever is already configured, and an
+        // explicit null puts [default] back.
+        fun text(name: String, current: String, default: String): String =
             if (root.has(name)) {
                 applied += name
-                if (isUnset(root, name)) "" else root.optString(name).trim()
+                if (isUnset(root, name)) default else root.optString(name).trim()
             } else {
                 current
             }
 
-        // Same, but the value has to be a JSON object.
+        // Same, but the value has to be a JSON object; null is the empty one.
         fun objectField(name: String, current: String): String {
             if (!root.has(name)) return current
+            applied += name
+            if (isUnset(root, name)) return "{}"
             val value = root.optJSONObject(name)
                 ?: throw Invalid("\"$name\" must be a JSON object, e.g. {\"key\": \"value\"}.")
-            applied += name
             return value.toString()
         }
 
@@ -255,21 +262,20 @@ object ConfigImporter {
                 current
             }
 
-        val baseUrl = text("baseUrl", prefs.baseUrl).trimEnd('/')
-        if (!baseUrl.startsWith("http://") && !baseUrl.startsWith("https://")) {
+        val baseUrl = text("baseUrl", prefs.baseUrl, Prefs.DEFAULT_BASE_URL).trimEnd('/')
+        if (!Urls.isAbsolute(baseUrl)) {
             throw Invalid("\"baseUrl\" must start with http:// or https://.")
         }
 
         val allowCleartext = when {
             !root.has("allowCleartext") -> prefs.allowCleartext
-            root.get("allowCleartext") is Boolean -> {
-                applied += "allowCleartext"
-                root.getBoolean("allowCleartext")
-            }
+            isUnset(root, "allowCleartext") -> false
+            root.get("allowCleartext") is Boolean -> root.getBoolean("allowCleartext")
             else -> throw Invalid("\"allowCleartext\" must be true or false.")
         }
+        if (root.has("allowCleartext")) applied += "allowCleartext"
 
-        if (baseUrl.startsWith("http://") && !allowCleartext) {
+        if (Urls.isCleartext(baseUrl) && !allowCleartext) {
             throw Invalid(
                 "baseUrl is plain http://, but \"allowCleartext\" is not true.\n\n" +
                     "Add \"allowCleartext\": true to confirm the endpoint is yours " +
@@ -304,33 +310,37 @@ object ConfigImporter {
             JSONArray(names).toString()
         }
 
-        val model = text("model", prefs.model)
+        val model = text("model", prefs.model, Prefs.DEFAULT_MODEL)
         if (model.isBlank()) throw Invalid("\"model\" cannot be blank.")
 
-        val chatPath = text("chatPath", prefs.chatPath)
+        val chatPath = text("chatPath", prefs.chatPath, Prefs.DEFAULT_CHAT_PATH)
         if (chatPath.isBlank()) throw Invalid("\"chatPath\" cannot be blank.")
 
-        val modelsPath = text("modelsPath", prefs.modelsPath)
+        val modelsPath = text("modelsPath", prefs.modelsPath, Prefs.DEFAULT_MODELS_PATH)
         if (modelsPath.isBlank()) throw Invalid("\"modelsPath\" cannot be blank.")
 
+        // "auth": null is both parts back to their defaults.
+        val authUnset = isUnset(root, "auth")
         val auth = root.optJSONObject("auth")
-        if (root.has("auth") && auth == null) {
+        if (root.has("auth") && auth == null && !authUnset) {
             throw Invalid("\"auth\" must be a JSON object with optional \"header\" and \"scheme\".")
         }
         // A null here never becomes the text "null", which is what optString() makes of it. A
         // null header goes back to the default, since a key needs some header to travel in;
         // a null scheme is no scheme - a bare key, the same as "" and as transcribe.scheme.
         val authHeader = when {
+            authUnset -> Prefs.DEFAULT_AUTH_HEADER
             auth == null || !auth.has("header") -> prefs.authHeader
             auth.isNull("header") -> Prefs.DEFAULT_AUTH_HEADER
             else -> auth.optString("header").trim().ifEmpty { prefs.authHeader }
         }
         val authScheme = when {
+            authUnset -> Prefs.DEFAULT_AUTH_SCHEME
             auth == null || !auth.has("scheme") -> prefs.authScheme
             auth.isNull("scheme") -> ""
             else -> auth.optString("scheme").trim()
         }
-        if (auth != null) applied += "auth"
+        if (root.has("auth")) applied += "auth"
 
         val extraHeaders = objectField("headers", prefs.extraHeaders)
         val extraQuery = objectField("query", prefs.extraQuery)
@@ -356,26 +366,25 @@ object ConfigImporter {
             }
         }
 
-        val timeoutSeconds = if (root.has("timeoutSeconds")) {
-            applied += "timeoutSeconds"
-            val value = root.optInt("timeoutSeconds", -1)
-            if (value < 5 || value > 600) {
-                throw Invalid("\"timeoutSeconds\" must be a whole number between 5 and 600.")
-            }
-            value
-        } else {
-            prefs.timeoutSeconds
+        val timeoutSeconds = when {
+            !root.has("timeoutSeconds") -> prefs.timeoutSeconds
+            isUnset(root, "timeoutSeconds") -> Prefs.DEFAULT_TIMEOUT_SECONDS
+            else -> wholeNumber(root.opt("timeoutSeconds"))?.takeIf { it in 5..600 }
+                ?: throw Invalid("\"timeoutSeconds\" must be a whole number between 5 and 600.")
         }
+        if (root.has("timeoutSeconds")) applied += "timeoutSeconds"
 
         // ---- voice input ----
         // Two blocks kept side by side - the self-hosted box and the hosted alternative -
         // and a switch between them, so trying the other one is a single line and never
         // costs the settings of the first.
         val selfHostedVoice = voiceBlock(
-            root, "transcribe", prefs.selfHostedVoice, allowCleartext, applied
+            root, "transcribe", prefs.selfHostedVoice, Prefs.DEFAULT_SELF_HOSTED_VOICE,
+            allowCleartext, applied
         )
         val cloudVoice = voiceBlock(
-            root, "transcribeCloud", prefs.cloudVoice, allowCleartext, applied
+            root, "transcribeCloud", prefs.cloudVoice, Prefs.DEFAULT_CLOUD_VOICE,
+            allowCleartext, applied
         )
 
         val transcribeUse = when {
@@ -395,8 +404,9 @@ object ConfigImporter {
         return Plan(
             baseUrl = baseUrl,
             model = model,
-            apiKey = text("apiKey", prefs.apiKey),
-            systemPrompt = text("systemPrompt", prefs.systemPrompt),
+            apiKey = text("apiKey", prefs.apiKey, ""),
+            // Blank is no system message at all; null is the built-in prompt back.
+            systemPrompt = text("systemPrompt", prefs.systemPrompt, Prefs.DEFAULT_SYSTEM_PROMPT),
             authHeader = authHeader,
             authScheme = authScheme,
             extraHeaders = extraHeaders,
@@ -419,13 +429,14 @@ object ConfigImporter {
     /**
      * One transcription block, `transcribe` or `transcribeCloud`, laid over what is
      * stored for it. Both take the same fields and the same rules as the rest of the
-     * config: a partial block is fine, an explicit null clears a single field, and a null
-     * block switches that endpoint off.
+     * config: a partial block is fine, an explicit null puts a single field back to its
+     * default, and a null block puts the whole block back - which switches it off.
      */
     private fun voiceBlock(
         root: JSONObject,
         name: String,
         current: Prefs.Voice,
+        defaults: Prefs.Voice,
         allowCleartext: Boolean,
         applied: MutableList<String>
     ): Prefs.Voice {
@@ -433,39 +444,38 @@ object ConfigImporter {
 
         val block = root.optJSONObject(name)
         val voice = when {
-            // Off: no endpoint and no key left behind.
-            isUnset(root, name) -> current.copy(baseUrl = "", apiKey = "")
+            // Off, and as a new install has it: no endpoint and no key left behind, and no
+            // absolute path either, which on its own kept the mic pointed somewhere.
+            isUnset(root, name) -> defaults
             block == null -> throw Invalid(
                 "\"$name\" must be a JSON object holding the transcription endpoint's settings."
             )
             else -> {
-                // Absent keeps the current value; null or "" clears the field, and for
-                // "scheme" and "header" an empty string is meaningful.
-                fun sub(field: String, value: String): String = when {
+                // Absent keeps the current value, and null puts the default back - except for
+                // "scheme", where null is no scheme, as it is for auth.scheme. An empty string
+                // is taken as written: for "header" and "scheme" it is meaningful.
+                fun sub(field: String, value: String, default: String): String = when {
                     !block.has(field) -> value
-                    block.opt(field) === JSONObject.NULL -> ""
+                    block.isNull(field) -> default
                     else -> block.optString(field).trim()
                 }
 
-                val timeoutSeconds = if (block.has("timeoutSeconds")) {
-                    val value = block.optInt("timeoutSeconds", -1)
-                    if (value < 5 || value > 1800) {
-                        throw Invalid(
+                val timeoutSeconds = when {
+                    !block.has("timeoutSeconds") -> current.timeoutSeconds
+                    block.isNull("timeoutSeconds") -> defaults.timeoutSeconds
+                    else -> wholeNumber(block.opt("timeoutSeconds"))?.takeIf { it in 5..1800 }
+                        ?: throw Invalid(
                             "\"$name.timeoutSeconds\" must be a whole number between 5 and 1800."
                         )
-                    }
-                    value
-                } else {
-                    current.timeoutSeconds
                 }
 
                 Prefs.Voice(
-                    baseUrl = sub("baseUrl", current.baseUrl).trimEnd('/'),
-                    apiKey = sub("apiKey", current.apiKey),
-                    path = sub("path", current.path),
-                    header = sub("header", current.header),
-                    scheme = sub("scheme", current.scheme),
-                    field = sub("field", current.field),
+                    baseUrl = sub("baseUrl", current.baseUrl, defaults.baseUrl).trimEnd('/'),
+                    apiKey = sub("apiKey", current.apiKey, defaults.apiKey),
+                    path = sub("path", current.path, defaults.path),
+                    header = sub("header", current.header, defaults.header),
+                    scheme = sub("scheme", current.scheme, ""),
+                    field = sub("field", current.field, defaults.field),
                     form = formFields(block, name, current.form),
                     timeoutSeconds = timeoutSeconds
                 )
@@ -473,13 +483,10 @@ object ConfigImporter {
         }
         applied += name
 
-        if (voice.baseUrl.isNotBlank() &&
-            !voice.baseUrl.startsWith("http://") &&
-            !voice.baseUrl.startsWith("https://")
-        ) {
+        if (voice.baseUrl.isNotBlank() && !Urls.isAbsolute(voice.baseUrl)) {
             throw Invalid("\"$name.baseUrl\" must start with http:// or https://.")
         }
-        if (voice.baseUrl.startsWith("http://") && !allowCleartext) {
+        if (Urls.isCleartext(voice.baseUrl) && !allowCleartext) {
             throw Invalid(
                 "$name.baseUrl is plain http://, but \"allowCleartext\" is not true.\n\n" +
                     "Add \"allowCleartext\": true to confirm the endpoint is yours."
@@ -512,5 +519,19 @@ object ConfigImporter {
             }
         }
         return form.toString()
+    }
+
+    /**
+     * A whole number, written as one - `90` - or as text - `"90"` - and null for anything
+     * else. Not optInt(), which read `"v2"` and `true` as its fallback and cut `1.9` down to
+     * 1, so a wrong value passed for a right one.
+     */
+    private fun wholeNumber(value: Any?): Int? = when (value) {
+        is Int -> value
+        is Long, is Double -> (value as Number).toDouble().takeIf {
+            it % 1.0 == 0.0 && it >= Int.MIN_VALUE && it <= Int.MAX_VALUE
+        }?.toInt()
+        is String -> value.trim().toIntOrNull()
+        else -> null
     }
 }

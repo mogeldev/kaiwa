@@ -368,7 +368,7 @@ object ApiClient {
         base: String = prefs.baseUrl,
         withQuery: Boolean = true
     ): String {
-        val absolute = path.startsWith("http://") || path.startsWith("https://")
+        val absolute = Urls.isAbsolute(path)
         if (!absolute && base.isBlank()) return ""
 
         val target =
@@ -398,7 +398,7 @@ object ApiClient {
     ): Result {
         // Cleartext policy is compiled into the APK and cannot be changed at runtime, so
         // the manifest permits http:// and this is the gate that actually enforces it.
-        if (endpoint.startsWith("http://") && !prefs.allowCleartext) {
+        if (Urls.isCleartext(endpoint) && !prefs.allowCleartext) {
             return Result.Failure(
                 "Plain http:// is disabled.\n\nSet \"allowCleartext\": true in the config " +
                     "if this endpoint is yours, or use https://."
@@ -607,11 +607,7 @@ object ApiClient {
      * stream the app did not ask for all end up here.
      */
     private fun noAnswer(response: JSONObject, raw: String): String {
-        val reason = when (val error = response.opt("error")) {
-            is JSONObject -> textOf(error, "message")
-            is String -> error
-            else -> ""
-        }.trim()
+        val reason = reasonOf(response)
         if (reason.isNotEmpty()) return "The server answered without a reply: $reason"
 
         val choices = response.optJSONArray("choices")
@@ -651,18 +647,34 @@ object ApiClient {
         return "Connected. ${names.size} models available:\n" + names.joinToString(", ")
     }
 
+    /**
+     * The human-readable reason in an error body, or "" when it has none. Services name it
+     * differently: OpenAI-compatible APIs use error.message, Ollama and LM Studio send
+     * error as plain text, Mistral and vLLM put message at the top, FastAPI uses detail, and
+     * faster-whisper-fastapi answers {"status":"error","response":"transcription failed"}.
+     * A top-level message counts only as text: Ollama's own chat reply has an object there.
+     */
+    private fun reasonOf(json: JSONObject?): String {
+        if (json == null) return ""
+        val reason = when (val error = json.opt("error")) {
+            is JSONObject -> textOf(error, "message")
+            is String -> error
+            else -> ""
+        }
+        return reason
+            .ifBlank { json.opt("message") as? String ?: "" }
+            .ifBlank { textOf(json, "detail") }
+            .ifBlank { textOf(json, "response") }
+            .trim()
+    }
+
     private fun describeHttpError(code: Int, raw: String): String {
-        // Services name the human-readable reason differently: OpenAI-compatible APIs
-        // use error.message, FastAPI uses detail, and faster-whisper-fastapi answers
-        // errors with {"status":"error","response":"transcription failed"}.
         val json = try {
             JSONObject(raw)
         } catch (e: Exception) {
             null
         }
-        val detail = json?.optJSONObject("error")?.let { textOf(it, "message") }.orEmpty()
-            .ifBlank { json?.let { textOf(it, "detail") }.orEmpty() }
-            .ifBlank { json?.let { textOf(it, "response") }.orEmpty() }
+        val detail = reasonOf(json)
 
         val hint = when (code) {
             401 -> "Check your API key."

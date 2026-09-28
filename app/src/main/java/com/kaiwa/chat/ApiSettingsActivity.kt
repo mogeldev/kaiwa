@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
+import android.widget.Toast
 import com.kaiwa.chat.databinding.ActivityApiSettingsBinding
 
 /**
@@ -41,15 +42,19 @@ class ApiSettingsActivity : KeypadActivity() {
         binding.buttonBack.setOnClickListener { finish() }
         binding.buttonTest.setOnClickListener { testConnection() }
         binding.buttonSave.setOnClickListener {
-            persistFields()
-            finish()
+            if (persistFields()) finish() else showStatus(getString(R.string.invalid_base_url))
         }
     }
 
-    /** Also save when leaving via Back, so a typed key is never silently lost. */
+    /**
+     * Also save when leaving via Back, so a typed key is never silently lost. A base URL that
+     * could not be saved is said on the way out, since the status line leaves with the screen.
+     */
     override fun onPause() {
         super.onPause()
-        persistFields()
+        if (!persistFields() && isFinishing) {
+            Toast.makeText(this, R.string.invalid_base_url, Toast.LENGTH_LONG).show()
+        }
     }
 
     /**
@@ -101,18 +106,32 @@ class ApiSettingsActivity : KeypadActivity() {
         return layout.getLineForOffset(field.selectionEnd) == layout.lineCount - 1
     }
 
-    private fun persistFields() {
+    /**
+     * Saves the form, and says whether all of it could be. A base URL that is not an http://
+     * or https:// address stays as it was, since every request would fail on it; the rest is
+     * saved regardless, so a typed key is never lost over it.
+     */
+    private fun persistFields(): Boolean {
         prefs.apiKey = binding.editApiKey.text.toString()
-        prefs.baseUrl = binding.editBaseUrl.text.toString().ifBlank { Prefs.DEFAULT_BASE_URL }
         prefs.model = binding.editModel.text.toString().ifBlank { Prefs.DEFAULT_MODEL }
         prefs.systemPrompt = binding.editSystemPrompt.text.toString()
+
+        val baseUrl = binding.editBaseUrl.text.toString().trim().ifBlank { Prefs.DEFAULT_BASE_URL }
+        if (!Urls.isAbsolute(baseUrl)) return false
+        prefs.baseUrl = baseUrl
+        return true
     }
 
     private fun testConnection() {
         if (testing) return
-        persistFields()
+        if (!persistFields()) {
+            showStatus(getString(R.string.invalid_base_url))
+            return
+        }
 
-        if (prefs.apiKey.isBlank()) {
+        // The chat screen's own rule: a key, or a local http:// server the config allowed,
+        // which normally has none.
+        if (!prefs.isConfigured) {
             showStatus(getString(R.string.need_api_key))
             return
         }

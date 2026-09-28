@@ -167,36 +167,28 @@ class Prefs(context: Context) {
          * the LAN usually has none.
          */
         val isConfigured: Boolean
-            get() = baseUrl.isNotBlank() ||
-                path.startsWith("http://") ||
-                path.startsWith("https://")
+            get() = baseUrl.isNotBlank() || Urls.isAbsolute(path)
     }
 
-    /** Where one endpoint's settings are stored, and what it assumes when none are. */
-    private class Profile(
-        val prefix: String,
-        val path: String,
-        val header: String,
-        val scheme: String,
-        val field: String,
-        val timeoutSeconds: Int
-    )
+    /** Where one endpoint's settings are stored, and what it is before any are. */
+    private class Profile(val prefix: String, val defaults: Voice)
 
     private fun readVoice(profile: Profile): Voice {
+        val defaults = profile.defaults
         fun text(key: String, default: String) =
             sp.getString(profile.prefix + key, default) ?: default
 
         return Voice(
-            baseUrl = text(KEY_VOICE_BASE_URL, ""),
-            apiKey = text(KEY_VOICE_API_KEY, ""),
-            path = text(KEY_VOICE_PATH, profile.path),
-            header = text(KEY_VOICE_HEADER, profile.header),
-            scheme = text(KEY_VOICE_SCHEME, profile.scheme),
-            field = text(KEY_VOICE_FIELD, profile.field),
-            form = text(KEY_VOICE_FORM, EMPTY_OBJECT),
+            baseUrl = text(KEY_VOICE_BASE_URL, defaults.baseUrl),
+            apiKey = text(KEY_VOICE_API_KEY, defaults.apiKey),
+            path = text(KEY_VOICE_PATH, defaults.path),
+            header = text(KEY_VOICE_HEADER, defaults.header),
+            scheme = text(KEY_VOICE_SCHEME, defaults.scheme),
+            field = text(KEY_VOICE_FIELD, defaults.field),
+            form = text(KEY_VOICE_FORM, defaults.form),
             timeoutSeconds = sp.getInt(
                 profile.prefix + KEY_VOICE_TIMEOUT_SECONDS,
-                profile.timeoutSeconds
+                defaults.timeoutSeconds
             )
         )
     }
@@ -224,10 +216,16 @@ class Prefs(context: Context) {
         set(value) = sp.edit().putString(KEY_ACTIVE_CHAT_ID, value).apply()
 
     /**
-     * A blank key is tolerated only for cleartext (local) endpoints, which normally
-     * do not use one. Everything else still has to be given a key.
+     * A blank key is tolerated only for a plain http:// chat endpoint the config allowed -
+     * a local server, which normally uses none. Everything else still has to be given a
+     * key, https:// included: allowCleartext says nothing about a server on the internet.
      */
-    val isConfigured: Boolean get() = apiKey.isNotBlank() || allowCleartext
+    val isConfigured: Boolean
+        get() {
+            if (apiKey.isNotBlank()) return true
+            val chat = if (Urls.isAbsolute(chatPath)) chatPath else baseUrl
+            return allowCleartext && Urls.isCleartext(chat)
+        }
 
     companion object {
         /** DeepSeek is OpenAI-compatible, so this default works with their API. */
@@ -250,12 +248,14 @@ class Prefs(context: Context) {
         const val USE_CLOUD = "cloud"
 
         /** The shape of the self-hosted faster-whisper setup this was built against. */
-        private val SELF_HOSTED = Profile(
-            prefix = "transcribe",
+        val DEFAULT_SELF_HOSTED_VOICE = Voice(
+            baseUrl = "",
+            apiKey = "",
             path = "/v2/transcribe",
             header = "X-API-Key",
             scheme = "",
             field = "audio",
+            form = EMPTY_OBJECT,
             timeoutSeconds = 300
         )
 
@@ -263,14 +263,19 @@ class Prefs(context: Context) {
          * OpenAI's shape, which Groq and Mistral share. The model is left to `form`,
          * because no one name works with all three.
          */
-        private val CLOUD = Profile(
-            prefix = "transcribe_cloud",
+        val DEFAULT_CLOUD_VOICE = Voice(
+            baseUrl = "",
+            apiKey = "",
             path = "/audio/transcriptions",
             header = "Authorization",
             scheme = "Bearer",
             field = "file",
+            form = EMPTY_OBJECT,
             timeoutSeconds = 120
         )
+
+        private val SELF_HOSTED = Profile("transcribe", DEFAULT_SELF_HOSTED_VOICE)
+        private val CLOUD = Profile("transcribe_cloud", DEFAULT_CLOUD_VOICE)
 
         /** Short replies are a feature on a 320dp screen. */
         const val DEFAULT_SYSTEM_PROMPT =

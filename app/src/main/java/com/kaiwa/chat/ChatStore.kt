@@ -169,14 +169,19 @@ object ChatStore {
         writeIndex(context, chats.map { if (it.id == id) it.copy(title = title) else it })
     }
 
-    /** A chat's list label: the first line of a message, trimmed to fit. */
+    /**
+     * A chat's list label: the first line of a message, trimmed to fit. The cut moves one
+     * character earlier when it would fall inside an emoji: half of a surrogate pair is no
+     * character at all, and the list showed it as "?".
+     */
     fun titleFrom(text: String): String {
         val line = text.trim().lineSequence().firstOrNull().orEmpty().trim()
-        return when {
-            line.isEmpty() -> UNTITLED
-            line.length <= TITLE_MAX -> line
-            else -> line.take(TITLE_MAX - 1).trimEnd() + "\u2026"
-        }
+        if (line.isEmpty()) return UNTITLED
+        if (line.length <= TITLE_MAX) return line
+
+        var end = TITLE_MAX - 1
+        if (Character.isHighSurrogate(line[end - 1])) end--
+        return line.substring(0, end).trimEnd() + "\u2026"
     }
 
     // ---- messages ----
