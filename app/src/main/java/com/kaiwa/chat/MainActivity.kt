@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.kaiwa.chat.databinding.ActivityMainBinding
+import java.lang.ref.WeakReference
 
 /**
  * The chat screen: the transcript with the input box beneath it on the left, and the
@@ -90,6 +91,9 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        // From here on, this is the screen that replies still in flight are delivered to.
+        live = WeakReference(this)
+
         // Belt and braces alongside the layout attributes: the transcript must never take
         // focus, so the keypad cannot select or highlight a message.
         binding.listMessages.isFocusable = false
@@ -154,6 +158,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         if (recording) recorder.cancel()
+        if (live?.get() === this) live = null
         super.onDestroy()
     }
 
@@ -342,13 +347,18 @@ class MainActivity : AppCompatActivity() {
         }
         updateControls()
 
+        // This screen may be gone by now - Back on the handset finishes it, and a
+        // configuration change replaces it - so what the words do to a chat is decided by
+        // the screen that is live, never by this one's stale copy of the transcript.
+        val screen = live?.get()?.takeIf { it.chatId == target }
+
         when (result) {
             is ApiClient.Result.Failure -> {
                 // A failed transcription reads as an error in the chat that asked, the
                 // same way a failed reply does. Nothing is filed to disk: error rows are
                 // transient by design.
-                if (chatId == target) {
-                    messages.add(
+                if (screen != null) {
+                    screen.messages.add(
                         Message(
                             role = Message.ROLE_ASSISTANT,
                             content = result.message,
@@ -356,8 +366,8 @@ class MainActivity : AppCompatActivity() {
                             time = System.currentTimeMillis()
                         )
                     )
-                    refresh()
-                    scrollToBottom()
+                    screen.refresh()
+                    screen.scrollToBottom()
                 } else {
                     toast(result.message)
                 }
@@ -372,9 +382,9 @@ class MainActivity : AppCompatActivity() {
 
                     // The usual path: the words go into the input box and straight out
                     // again, so a recording is one press to start and one to send.
-                    chatId == target -> {
-                        binding.editInput.setText(text)
-                        send()
+                    screen != null -> {
+                        screen.binding.editInput.setText(text)
+                        screen.send()
                     }
 
                     // The user moved on while the box was thinking. The message belongs
@@ -469,7 +479,8 @@ class MainActivity : AppCompatActivity() {
             content = result.content,
             time = System.currentTimeMillis(),
             tokensIn = result.promptTokens,
-            tokensOut = result.completionTokens
+            tokensOut = result.completionTokens,
+            reasoning = result.reasoning
         )
         is ApiClient.Result.Failure -> Message(
             role = Message.ROLE_ASSISTANT,
@@ -483,18 +494,25 @@ class MainActivity : AppCompatActivity() {
      * Files a reply under the chat that asked for it, whether or not that is still the
      * chat on screen. A switch mid-request must not drop the answer into the wrong
      * transcript, and must not lose it either.
+     *
+     * "On screen" means the screen that is live now, which need not be the one that asked.
+     * Back on the handset finishes this activity while its request carries on, and a
+     * configuration change replaces it. Saving this instance's own copy of the chat then
+     * would put back a transcript the live screen has moved on from - and the live screen's
+     * next save would in turn write over a reply it was never shown.
      */
     private fun fileReply(target: String, reply: Message, placeholder: Message?) {
-        if (chatId == target) {
-            placeholder?.let { messages.remove(it) }
-            messages.add(reply)
-            ChatStore.saveMessages(this, target, messages)
-            refresh()
-            scrollToBottom()
+        val screen = live?.get()
+        if (screen != null && screen.chatId == target) {
+            placeholder?.let { screen.messages.remove(it) }
+            screen.messages.add(reply)
+            ChatStore.saveMessages(screen, target, screen.messages)
+            screen.refresh()
+            screen.scrollToBottom()
         } else {
-            val waiting = ChatStore.loadMessages(this, target)
+            val waiting = ChatStore.loadMessages(applicationContext, target)
             waiting.add(reply)
-            ChatStore.saveMessages(this, target, waiting)
+            ChatStore.saveMessages(applicationContext, target, waiting)
         }
     }
 
@@ -560,5 +578,12 @@ class MainActivity : AppCompatActivity() {
          * 25 MB the reverse proxy in front of the transcription box accepts.
          */
         const val MAX_RECORDING_MS = 5 * 60 * 1000L
+
+        /**
+         * The chat screen that is on the device now. A request outlives the screen that made
+         * it, so its reply is delivered here rather than to the instance that asked - see
+         * [fileReply]. Weak, so a screen that is gone is never held on to by it.
+         */
+        var live: WeakReference<MainActivity>? = null
     }
 }

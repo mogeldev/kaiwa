@@ -50,7 +50,9 @@ object ApiClient {
         data class Success(
             val content: String,
             val promptTokens: Int = 0,
-            val completionTokens: Int = 0
+            val completionTokens: Int = 0,
+            /** The final reply's `reasoning_content`, for [Message.reasoning]. "" when none came. */
+            val reasoning: String = ""
         ) : Result()
 
         data class Failure(val message: String) : Result()
@@ -61,6 +63,7 @@ object ApiClient {
     private const val AUDIO_CONTENT_TYPE = "audio/mp4"
     private const val EMPTY_OBJECT = "{}"
     private const val CRLF = "\r\n"
+    private const val REASONING = "reasoning_content"
 
     /**
      * How many times the model may ask for a tool before it is made to answer. Three is
@@ -98,9 +101,19 @@ object ApiClient {
      * are ever saved, so a chat file does not grow a transcript of plumbing the user
      * never saw.
      */
-    fun send(prefs: Prefs, history: List<Message>): Result {
+    fun send(prefs: Prefs, history: List<Message>): Result = try {
+        converse(prefs, history)
+    } catch (e: Exception) {
+        // Everything around the HTTP call can still throw - the request body, the parsed
+        // reply, the tool calls in it: a stored temperature of NaN, or a provider answering
+        // "choices": [null]. Callers run this on a bare worker thread, where an uncaught
+        // exception takes the whole app down, so it has to end as an error row instead.
+        Result.Failure(describeThrowable(e))
+    }
+
+    private fun converse(prefs: Prefs, history: List<Message>): Result {
         val endpoint = buildEndpoint(prefs, prefs.chatPath)
-        val messages = buildMessages(prefs, history)
+        val messages = buildMessages(prefs, history, withReasoning = enabledTools(prefs).isNotEmpty())
 
         var promptTokens = 0
         var completionTokens = 0
@@ -127,7 +140,12 @@ object ApiClient {
             val calls = message?.optJSONArray("tool_calls")
 
             if (calls == null || calls.length() == 0) {
-                return Result.Success(extractContent(response), promptTokens, completionTokens)
+                return Result.Success(
+                    content = extractContent(response),
+                    promptTokens = promptTokens,
+                    completionTokens = completionTokens,
+                    reasoning = reasoningOf(message)
+                )
             }
 
             if (round == MAX_TOOL_ROUNDS) {
@@ -156,11 +174,26 @@ object ApiClient {
     /** The assistant's turn, put back with its tool calls so the results have context. */
     private fun echoOf(message: JSONObject, calls: JSONArray): JSONObject {
         val text = message.optString("content").orEmpty()
-        return JSONObject()
+        val echo = JSONObject()
             .put("role", Message.ROLE_ASSISTANT)
             .put("content", if (text.isBlank()) JSONObject.NULL else text)
             .put("tool_calls", calls)
+
+        // A thinking model's reasoning goes back with the calls it led to: DeepSeek answers
+        // HTTP 400 to a tool round that arrives without it.
+        val reasoning = reasoningOf(message)
+        if (reasoning.isNotEmpty()) echo.put(REASONING, reasoning)
+        return echo
     }
+
+    /**
+     * The `reasoning_content` a thinking model sent with a message, or "" when it sent none.
+     *
+     * isNull() comes first because Android's optString() turns a JSON null into the string
+     * "null", and a reasoning of "null" sent back would be worse than none at all.
+     */
+    private fun reasoningOf(message: JSONObject?): String =
+        if (message == null || message.isNull(REASONING)) "" else message.optString(REASONING)
 
     /**
      * Runs one requested tool, wrapped as the `tool` turn the API expects back.
@@ -352,8 +385,17 @@ object ApiClient {
      * The conversation as the API wants it: the system prompt first, then the history,
      * capped at what [ChatStore] keeps. Kept separate from the body around it because
      * tool calling appends to it between requests.
+     *
+     * [withReasoning] puts each earlier reply's reasoning back beside it, which is only asked
+     * of a request that carries tools: DeepSeek's thinking mode rejects one without it.
+     * Everywhere else the field stays out, since a provider that never sent it may not
+     * accept it either.
      */
-    private fun buildMessages(prefs: Prefs, history: List<Message>): JSONArray {
+    private fun buildMessages(
+        prefs: Prefs,
+        history: List<Message>,
+        withReasoning: Boolean
+    ): JSONArray {
         val messages = JSONArray()
 
         // The date goes out with every request because the model has no clock of its own,
@@ -372,7 +414,13 @@ object ApiClient {
             .filter { !it.pending && !it.isError && it.content.isNotBlank() }
             .toList()
             .takeLast(ChatStore.MAX_MESSAGES)
-            .forEach { messages.put(JSONObject().put("role", it.role).put("content", it.content)) }
+            .forEach { message ->
+                val turn = JSONObject().put("role", message.role).put("content", message.content)
+                if (withReasoning && message.reasoning.isNotEmpty()) {
+                    turn.put(REASONING, message.reasoning)
+                }
+                messages.put(turn)
+            }
 
         return messages
     }

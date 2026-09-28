@@ -183,7 +183,13 @@ class Prefs(context: Context) {
     companion object {
         /** DeepSeek is OpenAI-compatible, so this default works with their API. */
         const val DEFAULT_BASE_URL = "https://api.deepseek.com"
-        const val DEFAULT_MODEL = "deepseek-chat"
+        /**
+         * DeepSeek's current model. The name it replaced, deepseek-chat, was retired on
+         * 2026-07-24. This default only reaches an install that never stored a model: one
+         * stored by an import or by the API form stays as it was, so a config file still
+         * naming deepseek-chat has to be changed and imported again.
+         */
+        const val DEFAULT_MODEL = "deepseek-flash"
         const val DEFAULT_AUTH_HEADER = "Authorization"
         const val DEFAULT_AUTH_SCHEME = "Bearer"
         const val DEFAULT_CHAT_PATH = "/chat/completions"

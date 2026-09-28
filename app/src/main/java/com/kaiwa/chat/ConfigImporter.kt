@@ -340,7 +340,9 @@ object ConfigImporter {
         if (temperature.isNotBlank()) {
             val value = temperature.toDoubleOrNull()
                 ?: throw Invalid("\"temperature\" must be a number.")
-            if (value < 0.0 || value > 2.0) {
+            // "NaN" parses, and passes both comparisons below - then org.json refuses to put
+            // it into a request, so it has to be turned away here.
+            if (value.isNaN() || value < 0.0 || value > 2.0) {
                 throw Invalid("\"temperature\" must be between 0 and 2.")
             }
         }

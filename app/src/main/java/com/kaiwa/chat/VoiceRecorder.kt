@@ -41,8 +41,10 @@ class VoiceRecorder(private val context: Context) {
     fun start(): File {
         cancel()
 
-        val file = File(context.cacheDir, FILE_NAME)
-        if (file.exists()) file.delete()
+        // A name of its own for every recording. The upload of the last one can still be
+        // running - even for a screen that is gone - and it deletes its file once it is done,
+        // which must never be the file this one is being written to.
+        val file = File(context.cacheDir, "$FILE_PREFIX${System.currentTimeMillis()}$FILE_SUFFIX")
 
         // The no-argument constructor is deprecated in favour of MediaRecorder(Context),
         // which only exists from API 31. This app has a floor of API 27 and a ceiling of
@@ -107,6 +109,7 @@ class VoiceRecorder(private val context: Context) {
     /** Throws away whatever is being recorded and hands the microphone back. */
     fun cancel() {
         val media = recorder ?: return
+        val file = target
         recorder = null
         target = null
         try {
@@ -119,11 +122,12 @@ class VoiceRecorder(private val context: Context) {
         } catch (e: Exception) {
             // Same.
         }
-        File(context.cacheDir, FILE_NAME).delete()
+        file?.delete()
     }
 
     private companion object {
-        const val FILE_NAME = "voice-note.m4a"
+        const val FILE_PREFIX = "voice-note-"
+        const val FILE_SUFFIX = ".m4a"
         const val SAMPLE_RATE_HZ = 16_000
         const val BITRATE_BPS = 32_000
     }

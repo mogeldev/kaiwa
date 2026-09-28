@@ -1,9 +1,11 @@
 package com.kaiwa.chat
 
 import android.content.Context
+import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 
 /** One conversation's identity, as shown in the chat list. */
 data class ChatMeta(val id: String, val title: String, val updated: Long)
@@ -28,6 +30,7 @@ object ChatStore {
 
     private const val DIR = "chats"
     private const val INDEX_FILE = "index.json"
+    private const val CHAT_SUFFIX = ".json"
     private const val LEGACY_FILE = "conversation.json"
     private const val TITLE_MAX = 38
 
@@ -37,28 +40,84 @@ object ChatStore {
         return d
     }
 
-    private fun chatFile(context: Context, id: String) = File(dir(context), "$id.json")
+    private fun chatFile(context: Context, id: String) = File(dir(context), "$id$CHAT_SUFFIX")
 
     private fun indexFile(context: Context) = File(dir(context), INDEX_FILE)
+
+    // ---- files ----
+
+    /**
+     * A file's text, or null when there is no such file. Read through [AtomicFile], which
+     * puts back the last complete version if a write to it was cut off halfway.
+     */
+    private fun read(file: File): String? = try {
+        AtomicFile(file).readFully().toString(Charsets.UTF_8)
+    } catch (e: FileNotFoundException) {
+        null
+    }
+
+    /**
+     * Replaces a file's text in one step. A plain writeText() truncates first, so a kill or a
+     * full disk halfway through leaves an empty file behind - and an empty index reads as "no
+     * chats", which the next save then makes permanent.
+     */
+    private fun write(file: File, text: String) {
+        val atomic = AtomicFile(file)
+        val out = atomic.startWrite()
+        try {
+            out.write(text.toByteArray(Charsets.UTF_8))
+            atomic.finishWrite(out)
+        } catch (e: Exception) {
+            atomic.failWrite(out)
+            throw e
+        }
+    }
 
     // ---- the index ----
 
     /** Newest activity first. */
     fun listChats(context: Context): List<ChatMeta> {
-        val f = indexFile(context)
-        if (!f.exists()) return emptyList()
-        return try {
-            val arr = JSONArray(f.readText())
-            (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                val id = o.optString("id")
-                if (id.isBlank()) null
-                else ChatMeta(id, o.optString("title", UNTITLED), o.optLong("updated", 0L))
-            }.sortedByDescending { it.updated }
+        val text = try {
+            read(indexFile(context))
         } catch (e: Exception) {
-            // A corrupt index should not stop the app from starting.
-            emptyList()
+            null
         }
+        // A missing or unreadable index means the index was lost, not that the chats were:
+        // their files are still there. Handing back an empty list would let the next save
+        // write an index of one new chat over them, so they are listed again from the files.
+        val chats = text?.let { parseIndex(it) } ?: return rebuildIndex(context)
+        return chats.sortedByDescending { it.updated }
+    }
+
+    private fun parseIndex(json: String): List<ChatMeta>? = try {
+        val arr = JSONArray(json)
+        (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val id = o.optString("id")
+            if (id.isBlank()) null
+            else ChatMeta(id, o.optString("title", UNTITLED), o.optLong("updated", 0L))
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * The index again, from the chat files themselves: every file is a chat, named after the
+     * first thing the user said in it and dated by when it was last written.
+     */
+    private fun rebuildIndex(context: Context): List<ChatMeta> {
+        val files = dir(context).listFiles().orEmpty()
+            .filter { it.name.endsWith(CHAT_SUFFIX) && it.name != INDEX_FILE }
+        if (files.isEmpty()) return emptyList()
+
+        val chats = files.map { file ->
+            val id = file.name.removeSuffix(CHAT_SUFFIX)
+            val first = loadMessages(context, id).firstOrNull { it.isUser }?.content
+            ChatMeta(id, first?.let { titleFrom(it) } ?: UNTITLED, file.lastModified())
+        }.sortedByDescending { it.updated }
+
+        writeIndex(context, chats)
+        return chats
     }
 
     private fun writeIndex(context: Context, chats: List<ChatMeta>) {
@@ -67,7 +126,7 @@ object ChatStore {
             chats.sortedByDescending { it.updated }.forEach { c ->
                 arr.put(JSONObject().put("id", c.id).put("title", c.title).put("updated", c.updated))
             }
-            indexFile(context).writeText(arr.toString())
+            write(indexFile(context), arr.toString())
         } catch (e: Exception) {
             // Losing the index is not worth crashing over.
         }
@@ -84,7 +143,7 @@ object ChatStore {
     }
 
     fun deleteChat(context: Context, id: String) {
-        chatFile(context, id).delete()
+        AtomicFile(chatFile(context, id)).delete()
         writeIndex(context, listChats(context).filterNot { it.id == id })
     }
 
@@ -120,10 +179,9 @@ object ChatStore {
     // ---- messages ----
 
     fun loadMessages(context: Context, id: String): MutableList<Message> {
-        val f = chatFile(context, id)
-        if (!f.exists()) return mutableListOf()
         return try {
-            parse(f.readText())
+            val text = read(chatFile(context, id)) ?: return mutableListOf()
+            parse(text)
         } catch (e: Exception) {
             // A corrupt conversation should not stop the app from starting.
             mutableListOf()
@@ -145,9 +203,10 @@ object ChatStore {
                     if (m.tokensIn > 0 || m.tokensOut > 0) {
                         o.put("tokensIn", m.tokensIn).put("tokensOut", m.tokensOut)
                     }
+                    if (m.reasoning.isNotEmpty()) o.put("reasoning", m.reasoning)
                     arr.put(o)
                 }
-            chatFile(context, id).writeText(arr.toString())
+            write(chatFile(context, id), arr.toString())
             touch(context, id)
         } catch (e: Exception) {
             // Losing a save is not worth crashing over.
@@ -178,7 +237,8 @@ object ChatStore {
                         content = content,
                         time = o.optLong("time", 0L),
                         tokensIn = o.optInt("tokensIn", 0),
-                        tokensOut = o.optInt("tokensOut", 0)
+                        tokensOut = o.optInt("tokensOut", 0),
+                        reasoning = o.optString("reasoning")
                     )
                 )
             }

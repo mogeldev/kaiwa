@@ -2,7 +2,7 @@
   "version": 1,
 
   "baseUrl": "https://api.deepseek.com",
-  "model": "deepseek-chat",
+  "model": "deepseek-flash",
   "apiKey": "sk-REPLACE-ME",
 
   "systemPrompt": "You are Kaiwa, a helpful assistant on a very small phone screen. Reply in plain text, keep answers short and direct.",
@@ -10,7 +10,7 @@
   "auth": { "header": "Authorization", "scheme": "Bearer" },
   "headers": {},
   "query": {},
-  "body": {},
+  "body": { "thinking": { "type": "disabled" } },
 
   "chatPath": "/chat/completions",
   "modelsPath": "/models",

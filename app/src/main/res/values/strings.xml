@@ -79,7 +79,7 @@
     <string name="label_base_url">Base URL</string>
     <string name="hint_base_url">https://api.deepseek.com</string>
     <string name="label_model">Model</string>
-    <string name="hint_model">deepseek-chat</string>
+    <string name="hint_model">deepseek-flash</string>
     <string name="label_system_prompt">System prompt</string>
 
     <!--

@@ -358,7 +358,7 @@ handset, and `Download` is four presses down from the top level.
 ### Rules
 
 - **Partial files are fine.** Only the fields present are applied; everything else keeps
-  its current value. `{"model": "deepseek-reasoner"}` is a valid config.
+  its current value. `{"model": "deepseek-v4-pro"}` is a valid config.
 - **`null` unsets a field**, e.g. `"temperature": null`.
 - **Nothing is written until the whole file validates.** A bad file changes nothing.
 - **Unknown fields are ignored**, so a config may name settings a later build adds.
@@ -370,7 +370,7 @@ handset, and `Download` is four presses down from the top level.
 | --- | --- | --- |
 | `version` | `1` | Rejected if it names a newer version |
 | `baseUrl` | `https://api.deepseek.com` | Must start with `http://` or `https://` |
-| `model` | `deepseek-chat` | Cannot be blank |
+| `model` | `deepseek-flash` | Cannot be blank |
 | `apiKey` | `""` | Blank is tolerated only for cleartext endpoints |
 | `systemPrompt` | built-in short-reply prompt | The date and time is appended to it on every request |
 | `auth.header` | `Authorization` | Azure wants `api-key` |
@@ -506,6 +506,12 @@ every save small and bounded on a Snapdragon 210, and a chat that gets corrupted
 take the others down with it. Deleting a chat removes its file; deleting the last one
 creates a fresh empty chat, so there is always somewhere to type.
 
+Every file is replaced in one step through `AtomicFile`, so a kill or a full disk in the middle
+of a save leaves the previous version behind rather than an empty file. The index is the one
+file every chat depends on, so it gets a second line of defence: an index that is missing or
+unreadable anyway is rebuilt from the chat files, rather than read as "no chats" and then
+overwritten with a single new one.
+
 Upgrading from the single-conversation version folds the old `conversation.json` into the
 first chat and renames it to `conversation.json.migrated` rather than deleting it.
 
@@ -562,6 +568,15 @@ calling may reject a request carrying `tools` rather than ignore it, and this ap
 work with any OpenAI-compatible API. Tools are opt-in per config file, and a name this build
 does not have is rejected at import time with the list of the ones it does.
 
+DeepSeek's current models think before they answer, and with tools on they want that thinking
+back: a request carrying `tools` has to repeat the `reasoning_content` of every earlier reply,
+tool rounds included, or DeepSeek answers HTTP 400. So each reply's reasoning is kept in the
+chat file - never shown - and goes back only in requests that carry tools; replies saved by an
+older build have none to send. Thinking can be switched off per config with
+`"body": {"thinking": {"type": "disabled"}}`, and `config.example.json` does exactly that: it
+keeps replies as quick and as cheap as they were with `deepseek-chat`, the non-thinking model
+the app used to default to.
+
 Everything that can go wrong comes back as text rather than as a failure. A place that does
 not exist, or a service that cannot be reached, is reported to the model, which says so in
 its reply: `Kein Ort namens "Flurbleberg" gefunden` reads better in the transcript than an
@@ -575,8 +590,9 @@ Four decisions worth recording, because each is a rule rather than a preference:
   would look. The keypad does those safely already.
 - **Answers are capped at 2000 characters**, in `Tools` rather than in each tool, so a new one
   cannot forget. A Wikipedia article is tens of kilobytes and the user pays for every token.
-- **The exchange is never saved.** Only the question and the final answer reach `ChatStore`,
-  so a chat file never grows a transcript of plumbing the user never saw.
+- **The exchange is never saved.** Only the question and the final answer - with the reasoning
+  behind it, where the model sent any - reach `ChatStore`, so a chat file never grows a
+  transcript of plumbing the user never saw.
 - **Three tool rounds, then it must answer.** Generous for a couple of lookups, and it stops a
   model that loops from spending an API quota on its own initiative.
 
@@ -769,7 +785,7 @@ walks them with no key handling at all, and Up from the first row reaches the he
 | --- | --- |
 | API key | empty - the config import is the usual way to set it |
 | Base URL | `https://api.deepseek.com` |
-| Model | `deepseek-chat` |
+| Model | `deepseek-flash` |
 | System prompt | short-reply prompt tuned for a 320dp screen |
 
 `Test connection` calls `GET /models` - it validates the key, lists the models the key
