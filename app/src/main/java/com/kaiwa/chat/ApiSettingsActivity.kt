@@ -142,7 +142,7 @@ class ApiSettingsActivity : KeypadActivity() {
         testing = true
         showStatus(getString(R.string.testing))
 
-        val currentPrefs = prefs
+        val currentPrefs = prefs.snapshot()
         Thread {
             val result = ApiClient.listModels(currentPrefs)
             main.post {

@@ -192,6 +192,9 @@ every field and doubles as the schema reference.
 - The file's API key now sits wherever you put it - delete the file from the phone afterwards.
 - Import and the API form write the same settings, and the later change wins. Importing never
   touches the chats.
+- A request already on its way is not affected: each one works from a copy of the settings
+  taken when it started, so an import halfway through cannot pair a new key with the old
+  server.
 
 ### Rules
 
@@ -322,6 +325,9 @@ Partial files for other providers; anything absent keeps its current value.
 - **Replies find their chat.** A reply or transcript that arrives after you switched chats
   lands in the chat that asked; an error for a chat that is not on screen shows as a toast. One
   for a deleted chat is dropped.
+- **One question at a time per chat.** While a chat's reply is on its way - however it was
+  asked, a transcript for a chat that was not open included - the chat takes nothing new, and
+  reopening it shows **Thinking…** (or **Transcribing…**) again. Other chats stay free to use.
 - **Storage**: `filesDir/chats/index.json` (id, title, last update) plus one `<id>.json` per
   chat (role, content, time, tokens, reasoning). Every file is replaced in one step through
   `AtomicFile`, and a missing or unreadable index is rebuilt from the chat files. The

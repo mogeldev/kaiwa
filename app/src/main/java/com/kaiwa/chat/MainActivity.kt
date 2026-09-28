@@ -36,8 +36,14 @@ class MainActivity : KeypadActivity() {
 
     private val messages = mutableListOf<Message>()
     private val main = Handler(Looper.getMainLooper())
-    private var sending = false
     private var chatId: String = ""
+
+    /**
+     * Whether the chat on screen has a reply on its way - asked from here, from a screen
+     * since replaced, or by [deliverTo] while the chat was not open. Nothing more goes out
+     * to it until that reply lands, so a second question can never overtake the first.
+     */
+    private val waiting: Boolean get() = chatId in awaitingReply
 
     /** Voice input state. */
     private var recording = false
@@ -258,10 +264,22 @@ class MainActivity : KeypadActivity() {
         prefs.activeChatId = id
         messages.clear()
         messages.addAll(ChatStore.loadMessages(this, id))
+
+        // The disk knows nothing of a request in flight, so a chat reopened mid-request gets
+        // back the row that says so: "Transcribing…" for a recording made here, "Thinking…"
+        // for a reply on its way. The reply replaces it wherever it was put up.
+        if (transcribing && recordingChatId == id) {
+            val row = Message(Message.ROLE_USER, "", pending = true)
+            transcribingRow = row
+            messages.add(row)
+        }
+        if (id in awaitingReply) messages.add(Message(Message.ROLE_ASSISTANT, "", pending = true))
+
         // Half-typed text belongs to the chat it was typed in, not to whichever one is
         // opened next. Without this, "+" would carry the draft into the new chat and
         // send it there.
         binding.editInput.setText("")
+        updateControls()
         refresh()
         scrollToBottom()
     }
@@ -288,7 +306,7 @@ class MainActivity : KeypadActivity() {
             finishRecording()
             return
         }
-        if (transcribing || sending) return
+        if (transcribing || waiting) return
 
         if (!prefs.isVoiceConfigured) {
             toast(
@@ -354,7 +372,7 @@ class MainActivity : KeypadActivity() {
         updateControls()
 
         val target = recordingChatId
-        val currentPrefs = prefs
+        val currentPrefs = prefs.snapshot()
         Thread {
             val result = ApiClient.transcribe(currentPrefs, audio)
             audio.delete()
@@ -428,17 +446,15 @@ class MainActivity : KeypadActivity() {
         // File the question before asking, for the same reason send() does.
         ChatStore.saveMessages(this, target, stored)
 
+        // Marked as waiting like any other question, so the chat opened meanwhile shows the
+        // reply is coming and takes nothing new until it has.
+        awaitingReply += target
         val history = stored.filter { !it.pending && !it.isError }
-        val currentPrefs = prefs
+        val currentPrefs = prefs.snapshot()
 
         Thread {
             val result = ApiClient.send(currentPrefs, history)
-            main.post {
-                // If the user has come back to that chat its transcript is live again,
-                // and already holds the question; otherwise the reply waits on disk for
-                // the next time it is opened.
-                fileReply(target, replyFrom(result), null)
-            }
+            main.post { landReply(target, result) }
         }.start()
     }
 
@@ -452,7 +468,7 @@ class MainActivity : KeypadActivity() {
      * open, or a recording is still being transcribed.
      */
     private fun send() {
-        if (sending || recording || transcribing) return
+        if (waiting || recording || transcribing) return
 
         val text = binding.editInput.text.toString().trim()
         if (text.isEmpty()) return
@@ -479,10 +495,9 @@ class MainActivity : KeypadActivity() {
         ChatStore.nameFromFirstMessage(this, chatId, text)
 
         // Show a placeholder while the request is in flight, then replace it.
-        val placeholder = Message(Message.ROLE_ASSISTANT, "", pending = true)
-        messages.add(placeholder)
+        messages.add(Message(Message.ROLE_ASSISTANT, "", pending = true))
 
-        sending = true
+        awaitingReply += chatId
         updateControls()
         refresh()
         scrollToBottom()
@@ -491,20 +506,27 @@ class MainActivity : KeypadActivity() {
         // to another chat by then, and this one would otherwise lose what was asked.
         ChatStore.saveMessages(this, chatId, messages)
 
-        // Snapshot the history and prefs: the worker thread must not read the live list.
+        // Snapshot the history and the settings: the worker thread must read neither live.
         val history = messages.filter { !it.pending && !it.isError }
-        val currentPrefs = prefs
+        val currentPrefs = prefs.snapshot()
         val askedIn = chatId
 
         Thread {
             val result = ApiClient.send(currentPrefs, history)
-            main.post {
-                sending = false
-                updateControls()
-                fileReply(askedIn, replyFrom(result), placeholder)
-                releaseQueued()
-            }
+            main.post { landReply(askedIn, result) }
         }.start()
+    }
+
+    /**
+     * A reply is in, for whichever route asked: its chat is free again, the reply is filed
+     * where it belongs, and a transcript that waited for it can go out now.
+     */
+    private fun landReply(target: String, result: ApiClient.Result) {
+        awaitingReply -= target
+        fileReply(target, replyFrom(result))
+        val screen = live?.get() ?: return
+        screen.updateControls()
+        screen.releaseQueued()
     }
 
     /**
@@ -522,14 +544,18 @@ class MainActivity : KeypadActivity() {
                 binding.editInput.setText(text)
                 send()
             }
-            sending -> queued = target to text
+            target in awaitingReply -> queued = target to text
             else -> ask(text)
         }
     }
 
-    /** Sends the transcript that arrived while a reply was on its way, now that it has landed. */
+    /**
+     * Sends the transcript that arrived while a reply was on its way, once that reply has
+     * landed. A reply for some other chat leaves it where it is.
+     */
     private fun releaseQueued() {
         val (target, text) = queued ?: return
+        if (target in awaitingReply) return
         queued = null
         if (!ChatStore.exists(applicationContext, target)) return
         val screen = live?.get()?.takeIf { it.chatId == target }
@@ -566,10 +592,12 @@ class MainActivity : KeypadActivity() {
      * would put back a transcript the live screen has moved on from - and the live screen's
      * next save would in turn write over a reply it was never shown.
      */
-    private fun fileReply(target: String, reply: Message, placeholder: Message?) {
+    private fun fileReply(target: String, reply: Message) {
         val screen = live?.get()
         if (screen != null && screen.chatId == target) {
-            placeholder?.let { screen.messages.remove(it) }
+            // The "Thinking…" row, whether it went up when the question was asked or when
+            // the chat was reopened while it waited. A chat waits for one reply at a time.
+            screen.messages.removeAll { it.pending && !it.isUser }
             screen.messages.add(reply)
             ChatStore.saveMessages(screen, target, screen.messages)
             screen.refresh()
@@ -592,7 +620,7 @@ class MainActivity : KeypadActivity() {
      * narrow, so each button has to carry its own state.
      */
     private fun updateControls() {
-        val busy = sending || transcribing
+        val busy = waiting || transcribing
 
         binding.buttonSend.isEnabled = !busy && !recording
         binding.buttonSend.text = getString(if (busy) R.string.sending else R.string.action_send)
@@ -655,5 +683,12 @@ class MainActivity : KeypadActivity() {
          * [fileReply]. Weak, so a screen that is gone is never held on to by it.
          */
         var live: WeakReference<MainActivity>? = null
+
+        /**
+         * The chats with a reply on its way, whatever asked for it. It outlives any one
+         * screen, as the requests do: a chat reopened from disk, or opened on a screen that
+         * replaced the one that asked, still knows to wait.
+         */
+        val awaitingReply = mutableSetOf<String>()
     }
 }

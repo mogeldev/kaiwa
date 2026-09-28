@@ -1,6 +1,7 @@
 package com.kaiwa.chat
 
 import android.content.Context
+import android.content.SharedPreferences
 import org.json.JSONObject
 
 /**
@@ -16,9 +17,18 @@ import org.json.JSONObject
  * it - the self-hosted whisper box and a hosted alternative - and [transcribeUse] picks
  * the one the mic sends to.
  */
-class Prefs(context: Context) {
+class Prefs private constructor(private val sp: SharedPreferences) {
 
-    private val sp = context.getSharedPreferences("kaiwa", Context.MODE_PRIVATE)
+    constructor(context: Context) :
+        this(context.getSharedPreferences("kaiwa", Context.MODE_PRIVATE))
+
+    /**
+     * The settings as they stand right now, frozen: what a request reads from its first
+     * round to its last. The live settings are read afresh on every access, so an import
+     * landing halfway through a request would otherwise pair the new key with the old
+     * server. Writes to the copy stay in it.
+     */
+    fun snapshot(): Prefs = Prefs(FrozenPreferences(sp.all))
 
     init {
         // An install from 1.1 stored a model name DeepSeek has since retired. It is replaced
@@ -382,5 +392,89 @@ class Prefs(context: Context) {
         private const val KEY_VOICE_FORM = "_form"
         private const val KEY_VOICE_TIMEOUT_SECONDS = "_timeout_seconds"
         private const val KEY_ACTIVE_CHAT_ID = "active_chat_id"
+    }
+}
+
+/**
+ * Settings held in memory, copied from the real ones at one moment - see [Prefs.snapshot].
+ * Nothing written to it reaches the disk or the live settings; it only changes the copy.
+ */
+private class FrozenPreferences(values: Map<String, *>) : SharedPreferences {
+
+    private val values = HashMap<String, Any?>(values)
+
+    override fun getAll(): Map<String, *> = HashMap(values)
+
+    override fun getString(key: String, defValue: String?): String? =
+        values[key] as? String ?: defValue
+
+    @Suppress("UNCHECKED_CAST")
+    override fun getStringSet(key: String, defValues: MutableSet<String>?): MutableSet<String>? =
+        (values[key] as? Set<String>)?.toMutableSet() ?: defValues
+
+    override fun getInt(key: String, defValue: Int): Int = values[key] as? Int ?: defValue
+
+    override fun getLong(key: String, defValue: Long): Long = values[key] as? Long ?: defValue
+
+    override fun getFloat(key: String, defValue: Float): Float =
+        values[key] as? Float ?: defValue
+
+    override fun getBoolean(key: String, defValue: Boolean): Boolean =
+        values[key] as? Boolean ?: defValue
+
+    override fun contains(key: String): Boolean = values.containsKey(key)
+
+    override fun edit(): SharedPreferences.Editor = Editor()
+
+    // Nothing to tell anyone: the copy changes only when its own holder writes to it.
+    override fun registerOnSharedPreferenceChangeListener(
+        listener: SharedPreferences.OnSharedPreferenceChangeListener?
+    ) = Unit
+
+    override fun unregisterOnSharedPreferenceChangeListener(
+        listener: SharedPreferences.OnSharedPreferenceChangeListener?
+    ) = Unit
+
+    private inner class Editor : SharedPreferences.Editor {
+        private val changes = HashMap<String, Any?>()
+        private val removed = mutableSetOf<String>()
+        private var cleared = false
+
+        override fun putString(key: String, value: String?) = put(key, value)
+        override fun putStringSet(key: String, values: MutableSet<String>?) =
+            put(key, values?.toSet())
+        override fun putInt(key: String, value: Int) = put(key, value)
+        override fun putLong(key: String, value: Long) = put(key, value)
+        override fun putFloat(key: String, value: Float) = put(key, value)
+        override fun putBoolean(key: String, value: Boolean) = put(key, value)
+
+        override fun remove(key: String): SharedPreferences.Editor {
+            removed += key
+            return this
+        }
+
+        override fun clear(): SharedPreferences.Editor {
+            cleared = true
+            return this
+        }
+
+        override fun commit(): Boolean {
+            apply()
+            return true
+        }
+
+        override fun apply() {
+            if (cleared) values.clear()
+            removed.forEach { values.remove(it) }
+            // A null put removes the key, as it does in the real thing.
+            changes.forEach { (key, value) ->
+                if (value == null) values.remove(key) else values[key] = value
+            }
+        }
+
+        private fun put(key: String, value: Any?): SharedPreferences.Editor {
+            changes[key] = value
+            return this
+        }
     }
 }
