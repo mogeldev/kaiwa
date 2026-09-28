@@ -187,8 +187,20 @@ class MainActivity : KeypadActivity() {
      * the arrow keys for caret movement, so from a focused input the D-pad would never
      * reach the buttons on the right. Left and right are deliberately not intercepted -
      * those still move the caret, which is what you want while editing a message.
+     *
+     * A typing key pressed in the sidebar - after ▲/▼, say - has nowhere to go: a button
+     * ignores it, and the IME only takes keys for a text field. It brings focus back to the
+     * message box instead, so the next key types. The key itself is not typed, because
+     * handing it to the box directly would go around the IME and its input mode. Both halves
+     * of the press are taken here and focus moves on the release, so the box's IME is never
+     * given a key-up without the key-down it belongs to.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.isPrintingKey && currentFocus !== binding.editInput) {
+            if (event.action == KeyEvent.ACTION_UP) binding.editInput.requestFocus()
+            return true
+        }
+
         if (event.action == KeyEvent.ACTION_DOWN) {
             if (event.keyCode == KeyEvent.KEYCODE_CALL) {
                 if (recording) finishRecording() else send()
@@ -196,9 +208,10 @@ class MainActivity : KeypadActivity() {
             }
 
             // Some hardware has a MENU key and some does not; where it exists it opens
-            // the same Settings menu as the sidebar's gear.
+            // the same Settings menu as the sidebar's gear. Once per press: a held key
+            // repeats, and every repeat would stack another Settings screen on the last.
             if (event.keyCode == KeyEvent.KEYCODE_MENU) {
-                openSettings()
+                if (event.repeatCount == 0) openSettings()
                 return true
             }
 
@@ -212,8 +225,14 @@ class MainActivity : KeypadActivity() {
                         binding.buttonNewChat.requestFocus()
                         return true
                     }
+                    // Send is disabled while a reply or a transcript is on its way, and while
+                    // recording, and a disabled view refuses focus - the key would be taken
+                    // with nothing to show for it. The lowest control that can have it gets
+                    // it instead: the mic, which is how a recording is stopped, or else ▼.
                     KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        binding.buttonSend.requestFocus()
+                        listOf(binding.buttonSend, binding.buttonMic, binding.buttonScrollDown)
+                            .first { it.isEnabled }
+                            .requestFocus()
                         return true
                     }
                 }
@@ -252,8 +271,9 @@ class MainActivity : KeypadActivity() {
     }
 
     /**
-     * Scrolls the transcript without moving focus, which is the point of these buttons:
-     * the input keeps focus, so typing can carry straight on afterwards.
+     * Scrolls the transcript without moving focus, so the button can be pressed again and
+     * again to read further back. A typing key then brings focus back to the input - see
+     * [dispatchKeyEvent].
      */
     private fun scrollTranscript(direction: Int) {
         if (adapter.count == 0) return

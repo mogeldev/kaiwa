@@ -57,15 +57,25 @@ object Tools {
     }
 
     /**
-     * Runs the tool the model asked for, or says there is no such thing. The cap lives
-     * here rather than in each tool, so a new one cannot forget it.
+     * Runs the tool the model asked for, or says there is no such thing.
+     *
+     * Only the [enabled] ones count. A model can name any tool in its reply - a guess, or a
+     * name planted in a page it was shown - and one the config never opted into must not
+     * run on its say-so, so it gets the same answer as a name this build does not have.
+     *
+     * The cap lives here rather than in each tool, so a new one cannot forget it. It covers
+     * that answer too, since the name in it is the model's own text.
      */
-    fun run(name: String, arguments: JSONObject): String {
-        val tool = byName[name] ?: return "There is no tool called \"$name\"."
-        val answer = try {
-            tool.run(arguments)
-        } catch (e: Exception) {
-            "The tool failed: ${e.message ?: e.javaClass.simpleName}"
+    fun run(name: String, arguments: JSONObject, enabled: Set<String>): String {
+        val tool = byName[name]?.takeIf { name in enabled }
+        val answer = if (tool == null) {
+            "There is no tool called \"$name\"."
+        } else {
+            try {
+                tool.run(arguments)
+            } catch (e: Exception) {
+                "The tool failed: ${e.message ?: e.javaClass.simpleName}"
+            }
         }
         return if (answer.length <= MAX_RESULT_CHARS) {
             answer

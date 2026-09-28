@@ -124,7 +124,8 @@ object ApiClient {
 
     private fun converse(prefs: Prefs, history: List<Message>): Result {
         val endpoint = buildEndpoint(prefs, prefs.chatPath)
-        val messages = buildMessages(prefs, history, withReasoning = enabledTools(prefs).isNotEmpty())
+        val enabled = enabledTools(prefs)
+        val messages = buildMessages(prefs, history, withReasoning = enabled.isNotEmpty())
 
         var promptTokens = 0
         var completionTokens = 0
@@ -183,7 +184,7 @@ object ApiClient {
             // that does not answer a call it can see in the conversation.
             messages.put(echoOf(message, calls))
             for (i in 0 until calls.length()) {
-                messages.put(toolResultFor(calls.getJSONObject(i)))
+                messages.put(toolResultFor(calls.getJSONObject(i), enabled))
             }
         }
 
@@ -248,11 +249,11 @@ object ApiClient {
     /**
      * Runs one requested tool, wrapped as the `tool` turn the API expects back.
      *
-     * A name the app does not know, or a tool that fails, comes back as text too: the
-     * model can then say so in its reply, which is a better outcome than the whole send
-     * failing over a tool the app never had.
+     * A name the app does not know, one the config did not enable, or a tool that fails,
+     * comes back as text too: the model can then say so in its reply, which is a better
+     * outcome than the whole send failing over a tool the app never had.
      */
-    private fun toolResultFor(call: JSONObject): JSONObject {
+    private fun toolResultFor(call: JSONObject, enabled: Set<String>): JSONObject {
         val function = call.optJSONObject("function")
         val name = function?.let { textOf(it, "name") }.orEmpty()
         val arguments = function?.let { textOf(it, "arguments") }.orEmpty()
@@ -260,7 +261,7 @@ object ApiClient {
         return JSONObject()
             .put("role", "tool")
             .put("tool_call_id", textOf(call, "id"))
-            .put("content", Tools.run(name, parseObject(arguments)))
+            .put("content", Tools.run(name, parseObject(arguments), enabled))
     }
 
     /** The tool names the config asks for, as a set. An empty set means no `tools` field. */
@@ -408,6 +409,10 @@ object ApiClient {
         return try {
             conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = method
+                // A redirect is reported, never followed. Following one turned a POST into a
+                // GET with no body, and sent a key in api-key or X-API-Key - only
+                // Authorization is stripped - on to whatever host the answer named.
+                instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = readTimeoutSeconds.coerceIn(5, 1800) * 1000
 
@@ -441,9 +446,13 @@ object ApiClient {
             }
 
             val code = conn.responseCode
-            val raw = readAll(if (code in 200..299) conn.inputStream else conn.errorStream)
-
-            if (code in 200..299) onSuccess(raw) else Result.Failure(describeHttpError(code, raw))
+            when (code) {
+                in 200..299 -> onSuccess(readAll(conn.inputStream))
+                in 300..399 -> Result.Failure(
+                    describeRedirect(code, conn.getHeaderField("Location"))
+                )
+                else -> Result.Failure(describeHttpError(code, readAll(conn.errorStream)))
+            }
         } catch (e: Exception) {
             Result.Failure(describeThrowable(e))
         } finally {
@@ -671,6 +680,18 @@ object ApiClient {
             if (detail.isNotBlank()) append(": ").append(detail)
             if (hint.isNotBlank()) append('\n').append(hint)
         }
+    }
+
+    /**
+     * A redirect that was not followed, with where it pointed: that is the address the
+     * config should name instead. The query string stays out of the message, because a
+     * redirect can carry a token in it.
+     */
+    private fun describeRedirect(code: Int, location: String?): String = buildString {
+        append("HTTP ").append(code).append(": the server redirected the request")
+        val target = location?.substringBefore('?')?.trim().orEmpty()
+        if (target.isNotEmpty()) append(" to\n").append(target)
+        append("\nRedirects are not followed - put that address in the Base URL or path.")
     }
 
     private fun describeThrowable(e: Exception): String = when (e) {

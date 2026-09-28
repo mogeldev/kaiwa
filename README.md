@@ -323,8 +323,11 @@ Importing here goes through exactly the same picker and the same `ConfigImporter
 **⚙ -> Import config…** on the chat screen, and shows the same report.
 
 The screen leaves as soon as `isConfigured` becomes true - after a successful import whose
-report is dismissed, or on returning from the API settings form with a key typed in. It is not
-a launcher activity and is not exported; `MainActivity` remains the entry point.
+report is closed, with OK or Back, or on returning from the API settings form with a key typed
+in. It also leaves when it is recreated with setup already done - after the process was killed,
+or the configuration changed - since neither the report nor the return from the form survives
+that. It
+is not a launcher activity and is not exported; `MainActivity` remains the entry point.
 
 An import can succeed and still leave no key (a file that only names a model, or one that
 unsets the key with `null`). Rather than reopening the same screen with no explanation, that
@@ -454,6 +457,13 @@ The manifest therefore permits cleartext app-wide and `ApiClient` is the real ga
 refuses any `http://` URL unless the config opted in. An `http://` baseUrl without
 `"allowCleartext": true` is rejected at import time rather than failing later.
 
+### Redirects are reported, not followed
+
+A `3xx` answer from the chat, models or transcription endpoint ends as an error that names
+where it pointed, and nothing is sent there. Following one used to turn a POST into a GET with
+no body, and to send a key in `api-key` or `X-API-Key` on to the new host, since only
+`Authorization` is stripped on the way. The address in the error is the one to put in the config.
+
 ### No storage permission, and no hidden folder
 
 Import goes through the Storage Access Framework, so Android grants read access to the
@@ -571,7 +581,9 @@ the reply comes back in German.
 `tools` is **empty by default**, and that is not timidity. A provider that does not do tool
 calling may reject a request carrying `tools` rather than ignore it, and this app promises to
 work with any OpenAI-compatible API. Tools are opt-in per config file, and a name this build
-does not have is rejected at import time with the list of the ones it does.
+does not have is rejected at import time with the list of the ones it does. The opt-in holds at
+run time too: a call to a tool the config did not enable - a guess, or a name planted in a page
+the model was shown - is answered as though no such tool existed, and nothing runs.
 
 DeepSeek's current models think before they answer, and with tools on they want that thinking
 back: a request carrying `tools` has to repeat the `reasoning_content` of every earlier reply,
@@ -809,9 +821,19 @@ the moment you start typing. `MainActivity.dispatchKeyEvent` therefore moves foc
 | When focus is | Key | Result |
 | --- | --- | --- |
 | the input | `UP` | the sidebar's first control, **+** |
-| the input | `DOWN` | Send |
+| the input | `DOWN` | Send - or ■ while recording, and ▼ while a reply or a transcript is on its way |
+| the sidebar | a typing key: `0`-`9`, `*`, `#` | back to the input |
 
 `LEFT`/`RIGHT` are deliberately left alone, so they still move the caret while editing.
+
+Send is disabled in both of those cases, and a disabled button cannot take focus, so `DOWN`
+used to be swallowed there. It goes to the lowest control that can take focus instead - during
+a recording that is ■, the button that stops it.
+
+A typing key pressed in the sidebar - after reading back with ▲/▼, say - used to be lost, and
+every one after it, until `LEFT` returned to the input. It now brings focus back to the input
+itself. That press is not typed: the IME only takes keys for a focused text field, and handing
+the key to the box directly would go around the IME and whatever mode it is in.
 
 The transcript is **never a focus target**. It is read rather than navigated, so the keypad
 cannot land on it and it never draws a highlight; scrolling belongs to the ▲/▼ buttons
@@ -830,7 +852,8 @@ view dispatch and sees every key. Keep this in mind for anything keypad-related.
 
 ## The Settings menu
 
-The gear in the sidebar opens this, and so does the `MENU` key where the hardware has one. It
+The gear in the sidebar opens this, and so does the `MENU` key where the hardware has one - once
+per press, since a held key repeats and each repeat used to stack another copy of the screen. It
 is three rows: **Import config…**, **API settings** and **About**.
 
 It used to be a `PopupMenu` anchored to the gear. A popup is the conventional answer and was
@@ -850,6 +873,9 @@ walks them with no key handling at all, and Up from the first row reaches the he
 
 `Test connection` calls `GET /models` - it validates the key, lists the models the key
 can use, and is the quickest way to confirm networking. It is triggered by the SEND key.
+The button stays enabled while a test runs, and a second press is ignored: disabling the
+focused button would hand focus to the header's Back, and the next Center would leave the
+screen.
 
 The whole form fits without scrolling, which on this device is not a preference: once
 something is below the fold there is no finger to scroll it with, and nothing on a form is

@@ -117,8 +117,10 @@ class ApiSettingsActivity : KeypadActivity() {
             return
         }
 
+        // The button stays enabled, and [testing] turns a second press away instead:
+        // disabling the focused button would hand focus to the first view in the window,
+        // the header's Back, and the next Center would then leave the screen.
         testing = true
-        binding.buttonTest.isEnabled = false
         showStatus(getString(R.string.testing))
 
         val currentPrefs = prefs
@@ -132,7 +134,6 @@ class ApiSettingsActivity : KeypadActivity() {
                     }
                 )
                 testing = false
-                binding.buttonTest.isEnabled = true
             }
         }.start()
     }

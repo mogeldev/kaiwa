@@ -53,6 +53,15 @@ class WelcomeActivity : KeypadActivity() {
 
         prefs = Prefs(this)
 
+        // Recreated once setup is already done - after the process was killed, or a
+        // configuration change - while the report was up or the API form was on top. Neither
+        // the dialog nor returningFromSettings survives that, and staying here would strand a
+        // user who has nothing left to set up.
+        if (savedInstanceState != null && prefs.isConfigured) {
+            startChatting()
+            return
+        }
+
         binding.buttonImport.setOnClickListener { pickConfig.launch(arrayOf("*/*")) }
         binding.buttonSettings.setOnClickListener {
             // A key typed by hand is setup too, so coming back may be the last step. This
@@ -74,12 +83,17 @@ class WelcomeActivity : KeypadActivity() {
     /**
      * The same report the chat screen shows, and the only place the app moves on from:
      * an import that worked can be seen to have worked before the chat opens.
+     *
+     * It moves on however the report is closed, OK or Back, rather than only from the
+     * button: Back closes a dialog without pressing any of its buttons.
      */
     private fun showReport(report: ConfigImporter.Report) {
         AlertDialog.Builder(this)
             .setTitle(report.title)
             .setMessage(report.message)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
+            .setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener {
+                if (isFinishing || isDestroyed) return@setOnDismissListener
                 if (prefs.isConfigured) startChatting() else showStillUnconfigured()
             }
             .keepingSendKey()
