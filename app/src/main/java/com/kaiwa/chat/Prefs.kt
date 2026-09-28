@@ -1,6 +1,7 @@
 package com.kaiwa.chat
 
 import android.content.Context
+import org.json.JSONObject
 
 /**
  * Everything the user can change, in one place, so no other class touches raw
@@ -18,6 +19,17 @@ import android.content.Context
 class Prefs(context: Context) {
 
     private val sp = context.getSharedPreferences("kaiwa", Context.MODE_PRIVATE)
+
+    init {
+        // An install from 1.1 stored a model name DeepSeek has since retired. It is replaced
+        // the first time the settings are read, just as an import of that old config would
+        // replace it, so updating the app is all it takes.
+        upgradeRetiredModel(baseUrl, model, extraBody, maxTokens)?.let {
+            model = it.model
+            extraBody = it.body
+            maxTokens = it.maxTokens
+        }
+    }
 
     var apiKey: String
         get() = sp.getString(KEY_API_KEY, "").orEmpty()
@@ -227,16 +239,73 @@ class Prefs(context: Context) {
             return allowCleartext && Urls.isCleartext(chat)
         }
 
+    /**
+     * A retired model name brought up to date: what to store in its place, the old name, and
+     * whether thinking was switched on along the way.
+     */
+    data class ModelUpgrade(
+        val model: String,
+        val body: String,
+        val maxTokens: String,
+        val retired: String,
+        val thinkingOn: Boolean
+    )
+
     companion object {
         /** DeepSeek is OpenAI-compatible, so this default works with their API. */
         const val DEFAULT_BASE_URL = "https://api.deepseek.com"
         /**
-         * DeepSeek's current model. The name it replaced, deepseek-chat, was retired on
-         * 2026-07-24. This default only reaches an install that never stored a model: one
-         * stored by an import or by the API form stays as it was, so a config file still
-         * naming deepseek-chat has to be changed and imported again.
+         * DeepSeek's current model. The names it replaced, deepseek-chat and
+         * deepseek-reasoner, were retired on 2026-07-24; one still stored, or still named by
+         * an imported config, is swapped for this by [upgradeRetiredModel].
          */
         const val DEFAULT_MODEL = "deepseek-flash"
+
+        /**
+         * The model names of Kaiwa 1.1's configs. Both were modes of the model now called
+         * deepseek-flash - deepseek-chat without thinking, deepseek-reasoner with it.
+         */
+        private val RETIRED_MODELS = setOf("deepseek-chat", "deepseek-reasoner")
+        private const val DEEPSEEK_HOST = "api.deepseek.com"
+
+        /**
+         * Room to think in. DeepSeek's own max_tokens default is 64K with thinking against 8K
+         * without, because the reasoning is generated tokens as well - 1.1's 1024 would cut
+         * most answers off before they began.
+         */
+        private const val THINKING_MAX_TOKENS = "65536"
+
+        /**
+         * The current model for a retired DeepSeek name, with thinking switched on - it is
+         * deepseek-flash's default, and set here outright - and room for it in max_tokens. A
+         * `thinking` already in [body] is a choice the config made, and then neither is
+         * touched. Null for any other model, and for any server but DeepSeek's own, where the
+         * same name may well mean something else.
+         */
+        fun upgradeRetiredModel(
+            baseUrl: String,
+            model: String,
+            body: String,
+            maxTokens: String
+        ): ModelUpgrade? {
+            val host = baseUrl.substringAfter("://").substringBefore('/').substringBefore(':')
+            if (!host.equals(DEEPSEEK_HOST, ignoreCase = true)) return null
+            if (model.lowercase() !in RETIRED_MODELS) return null
+
+            val json = try {
+                JSONObject(body)
+            } catch (e: Exception) {
+                JSONObject()
+            }
+            if (json.has("thinking")) {
+                return ModelUpgrade(DEFAULT_MODEL, body, maxTokens, model, thinkingOn = false)
+            }
+            json.put("thinking", JSONObject().put("type", "enabled"))
+            return ModelUpgrade(
+                DEFAULT_MODEL, json.toString(), THINKING_MAX_TOKENS, model, thinkingOn = true
+            )
+        }
+
         const val DEFAULT_AUTH_HEADER = "Authorization"
         const val DEFAULT_AUTH_SCHEME = "Bearer"
         const val DEFAULT_CHAT_PATH = "/chat/completions"

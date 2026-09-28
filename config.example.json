@@ -10,13 +10,13 @@
   "auth": { "header": "Authorization", "scheme": "Bearer" },
   "headers": {},
   "query": {},
-  "body": { "thinking": { "type": "disabled" } },
+  "body": { "thinking": { "type": "enabled" } },
 
   "chatPath": "/chat/completions",
   "modelsPath": "/models",
 
   "temperature": 0.7,
-  "maxTokens": 1024,
+  "maxTokens": 65536,
   "timeoutSeconds": 90,
   "allowCleartext": false,
   "tools": ["weather", "wikipedia", "air_quality"],

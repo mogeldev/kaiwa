@@ -174,6 +174,8 @@ object ConfigImporter {
         val selfHostedVoice: Prefs.Voice,
         val cloudVoice: Prefs.Voice,
         val transcribeUse: String,
+        /** What became of a retired model name, when the file or the settings held one. */
+        val upgrade: Prefs.ModelUpgrade?,
         val applied: List<String>
     ) {
         fun applyTo(prefs: Prefs) {
@@ -205,7 +207,13 @@ object ConfigImporter {
             val voice = if (transcribeUse == Prefs.USE_CLOUD) cloudVoice else selfHostedVoice
             return buildString {
                 append("File: ").append(source).append('\n')
-                append("Model: ").append(model).append('\n')
+                append("Model: ").append(model)
+                upgrade?.let {
+                    append(" (replaces the retired ").append(it.retired)
+                    if (it.thinkingOn) append("; thinking on, maxTokens ").append(it.maxTokens)
+                    append(')')
+                }
+                append('\n')
                 append("Server: ").append(host(baseUrl)).append('\n')
                 append("API key: ").append(if (apiKey.isBlank()) "not set" else "set").append('\n')
                 append("Voice: ").append(
@@ -401,9 +409,14 @@ object ConfigImporter {
         }
         if (root.has("transcribeUse")) applied += "transcribeUse"
 
+        // A config from 1.1 names a model DeepSeek has since retired. It gets the model that
+        // replaced it, rather than an import that works and a chat that fails on every send.
+        // Checked on the merged result, so a stored model counts as much as one in the file.
+        val upgrade = Prefs.upgradeRetiredModel(baseUrl, model, extraBody, maxTokens)
+
         return Plan(
             baseUrl = baseUrl,
-            model = model,
+            model = upgrade?.model ?: model,
             apiKey = text("apiKey", prefs.apiKey, ""),
             // Blank is no system message at all; null is the built-in prompt back.
             systemPrompt = text("systemPrompt", prefs.systemPrompt, Prefs.DEFAULT_SYSTEM_PROMPT),
@@ -411,17 +424,18 @@ object ConfigImporter {
             authScheme = authScheme,
             extraHeaders = extraHeaders,
             extraQuery = extraQuery,
-            extraBody = extraBody,
+            extraBody = upgrade?.body ?: extraBody,
             chatPath = chatPath,
             modelsPath = modelsPath,
             temperature = temperature,
-            maxTokens = maxTokens,
+            maxTokens = upgrade?.maxTokens ?: maxTokens,
             timeoutSeconds = timeoutSeconds,
             allowCleartext = allowCleartext,
             tools = tools,
             selfHostedVoice = selfHostedVoice,
             cloudVoice = cloudVoice,
             transcribeUse = transcribeUse,
+            upgrade = upgrade,
             applied = applied
         )
     }
