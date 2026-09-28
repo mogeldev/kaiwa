@@ -3,14 +3,12 @@ package com.kaiwa.chat
 import android.content.Context
 import android.text.SpannableString
 import android.text.Spanned
-import android.text.format.DateUtils
 import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.BaseAdapter
-import android.widget.Button
 import android.widget.TextView
 import java.time.Instant
 import java.time.LocalDate

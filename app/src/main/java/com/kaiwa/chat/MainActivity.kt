@@ -8,7 +8,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -120,13 +119,10 @@ class MainActivity : KeypadActivity() {
         }
         binding.buttonSettings.setOnClickListener { openSettings() }
 
-        // Send straight from the keyboard/IME without reaching for the button.
-        binding.editInput.setOnEditorActionListener { _, actionId, event ->
-            val fromIme = actionId == EditorInfo.IME_ACTION_SEND
-            val fromKey = event != null &&
-                event.keyCode == KeyEvent.KEYCODE_ENTER &&
-                event.action == KeyEvent.ACTION_DOWN
-            if (fromIme || fromKey) {
+        // Send from an on-screen keyboard's own send action. The hardware ENTER never gets
+        // this far: dispatchKeyEvent sends on it before the box sees the key.
+        binding.editInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
                 send()
                 true
             } else {
@@ -386,14 +382,7 @@ class MainActivity : KeypadActivity() {
                 // same way a failed reply does. Nothing is filed to disk: error rows are
                 // transient by design.
                 if (screen != null) {
-                    screen.messages.add(
-                        Message(
-                            role = Message.ROLE_ASSISTANT,
-                            content = result.message,
-                            isError = true,
-                            time = System.currentTimeMillis()
-                        )
-                    )
+                    screen.messages.add(replyFrom(result))
                     screen.refresh()
                     screen.scrollToBottom()
                 } else {
