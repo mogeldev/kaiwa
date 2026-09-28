@@ -2,9 +2,6 @@ package com.kaiwa.chat
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import com.kaiwa.chat.databinding.ActivitySettingsBinding
 
 /**
@@ -20,23 +17,9 @@ import com.kaiwa.chat.databinding.ActivitySettingsBinding
 class SettingsActivity : KeypadActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
-    private lateinit var prefs: Prefs
 
-    /**
-     * The system file picker, registered during construction as the result API requires.
-     *
-     * Every MIME type is accepted rather than only "application/json": a config named .txt,
-     * or saved with no extension, would otherwise be greyed out and unselectable - a dead end
-     * when the picker has to be driven with four arrow keys.
-     */
-    private val pickConfig =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) {
-                Toast.makeText(this, R.string.import_cancelled, Toast.LENGTH_SHORT).show()
-            } else {
-                showReport(ConfigImporter.importFromUri(this, uri, prefs))
-            }
-        }
+    /** The same picker, import and report as the welcome screen's. */
+    private val picker = ConfigPicker(this) { showImportReport(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,25 +29,13 @@ class SettingsActivity : KeypadActivity() {
         SystemBars.top(binding.headerBar)
         SystemBars.bottom(binding.root)
 
-        prefs = Prefs(this)
-
         binding.buttonBack.setOnClickListener { finish() }
-        binding.rowImport.setOnClickListener { pickConfig.launch(arrayOf("*/*")) }
+        binding.rowImport.setOnClickListener { picker.launch() }
         binding.rowApiSettings.setOnClickListener {
             startActivity(Intent(this, ApiSettingsActivity::class.java))
         }
         binding.rowAbout.setOnClickListener {
             startActivity(Intent(this, AboutActivity::class.java))
         }
-    }
-
-    /** What the import did, in the same dialog the welcome screen shows. */
-    private fun showReport(report: ConfigImporter.Report) {
-        AlertDialog.Builder(this)
-            .setTitle(report.title)
-            .setMessage(report.message)
-            .setPositiveButton(android.R.string.ok, null)
-            .keepingSendKey()
-            .show()
     }
 }

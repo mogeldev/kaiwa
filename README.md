@@ -187,6 +187,8 @@ every field and doubles as the schema reference.
 - The picker (Storage Access Framework) grants access to the one file picked; the app has no
   storage permission. Every MIME type is accepted, so a `.txt` or extension-less file stays
   selectable. Files over 256 KB are refused.
+- The file is read off the main thread, so a cloud drive that first has to fetch it cannot
+  freeze the screen; the report appears once it is done.
 - The file's API key now sits wherever you put it - delete the file from the phone afterwards.
 - Import and the API form write the same settings, and the later change wins. Importing never
   touches the chats.
@@ -292,8 +294,10 @@ Partial files for other providers; anything absent keeps its current value.
 
 - **`allowCleartext`** - the network security config is compiled into the APK, but which
   endpoints are allowed is decided by the imported file. So the manifest permits cleartext and
-  `ApiClient` is the real gate: an `http://` URL without the flag is rejected at import and
-  refused at request time. It covers the voice endpoints too.
+  `ApiClient` is the real gate: an `http://` URL without the flag is refused at request time.
+  The import checks it too, once, on every endpoint a request would actually use - chat,
+  models and both voice endpoints, stored values and absolute paths included - so a file cannot
+  switch the flag off and leave a plain `http://` endpoint behind.
 - **Redirects are reported, not followed.** A `3xx` ends as an error naming its target
   (without the query string, which can carry a token); put that address in the config.
   Following one turned a POST into a GET and sent a key in `api-key` or `X-API-Key` on to the
@@ -574,6 +578,7 @@ Kaiwa/
     │   ├── AboutActivity.kt       # what this is, and which build
     │   ├── KeypadActivity.kt      # every screen's base: SEND never reaches the dialer
     │   ├── SystemBars.kt          # keeps every screen clear of the system bars
+    │   ├── ConfigPicker.kt        # the file picker, the import off the main thread, the report
     │   ├── ConfigImporter.kt      # validates and applies an imported config
     │   ├── Prefs.kt               # every setting, both voice endpoints included
     │   ├── ApiClient.kt           # chat, models, transcription; HttpURLConnection + org.json

@@ -179,7 +179,7 @@ class Prefs(context: Context) {
          * the LAN usually has none.
          */
         val isConfigured: Boolean
-            get() = baseUrl.isNotBlank() || Urls.isAbsolute(path)
+            get() = Urls.resolve(baseUrl, path).isNotEmpty()
     }
 
     /** Where one endpoint's settings are stored, and what it is before any are. */
@@ -235,8 +235,7 @@ class Prefs(context: Context) {
     val isConfigured: Boolean
         get() {
             if (apiKey.isNotBlank()) return true
-            val chat = if (Urls.isAbsolute(chatPath)) chatPath else baseUrl
-            return allowCleartext && Urls.isCleartext(chat)
+            return allowCleartext && Urls.isCleartext(Urls.resolve(baseUrl, chatPath))
         }
 
     /**

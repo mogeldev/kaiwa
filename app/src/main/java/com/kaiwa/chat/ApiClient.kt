@@ -368,11 +368,8 @@ object ApiClient {
         base: String = prefs.baseUrl,
         withQuery: Boolean = true
     ): String {
-        val absolute = Urls.isAbsolute(path)
-        if (!absolute && base.isBlank()) return ""
-
-        val target =
-            if (absolute) path else base.trimEnd('/') + "/" + path.trimStart('/')
+        val target = Urls.resolve(base, path)
+        if (target.isEmpty()) return ""
 
         val query = if (withQuery) parseObject(prefs.extraQuery) else JSONObject()
         if (query.length() == 0) return target

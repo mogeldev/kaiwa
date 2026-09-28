@@ -3,9 +3,6 @@ package com.kaiwa.chat
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import com.kaiwa.chat.databinding.ActivityWelcomeBinding
 
 /**
@@ -27,21 +24,8 @@ class WelcomeActivity : KeypadActivity() {
     /** Set only when Settings was opened from here, so a return can carry straight on. */
     private var returningFromSettings = false
 
-    /**
-     * The system file picker, registered during construction as the result API requires.
-     *
-     * Every MIME type is accepted rather than only "application/json": a config named
-     * .txt, or saved with no extension, would otherwise be greyed out and unselectable,
-     * which is a dead end when the picker has to be driven with four arrow keys.
-     */
-    private val pickConfig =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) {
-                Toast.makeText(this, R.string.import_cancelled, Toast.LENGTH_SHORT).show()
-            } else {
-                showReport(ConfigImporter.importFromUri(this, uri, prefs))
-            }
-        }
+    /** The same picker and import as the Settings menu's. */
+    private val picker = ConfigPicker(this) { showReport(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,7 +46,7 @@ class WelcomeActivity : KeypadActivity() {
             return
         }
 
-        binding.buttonImport.setOnClickListener { pickConfig.launch(arrayOf("*/*")) }
+        binding.buttonImport.setOnClickListener { picker.launch() }
         binding.buttonSettings.setOnClickListener {
             // A key typed by hand is setup too, so coming back may be the last step. This
             // goes straight to the form, past the Settings menu: the other two rows there
@@ -81,23 +65,14 @@ class WelcomeActivity : KeypadActivity() {
     }
 
     /**
-     * The same report the chat screen shows, and the only place the app moves on from:
-     * an import that worked can be seen to have worked before the chat opens.
-     *
-     * It moves on however the report is closed, OK or Back, rather than only from the
-     * button: Back closes a dialog without pressing any of its buttons.
+     * The same report the Settings menu shows, and the only place the app moves on from:
+     * an import that worked can be seen to have worked before the chat opens, however the
+     * report is closed.
      */
     private fun showReport(report: ConfigImporter.Report) {
-        AlertDialog.Builder(this)
-            .setTitle(report.title)
-            .setMessage(report.message)
-            .setPositiveButton(android.R.string.ok, null)
-            .setOnDismissListener {
-                if (isFinishing || isDestroyed) return@setOnDismissListener
-                if (prefs.isConfigured) startChatting() else showStillUnconfigured()
-            }
-            .keepingSendKey()
-            .show()
+        showImportReport(report) {
+            if (prefs.isConfigured) startChatting() else showStillUnconfigured()
+        }
     }
 
     /**

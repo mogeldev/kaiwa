@@ -217,7 +217,7 @@ object ConfigImporter {
                 append("Server: ").append(host(baseUrl)).append('\n')
                 append("API key: ").append(if (apiKey.isBlank()) "not set" else "set").append('\n')
                 append("Voice: ").append(
-                    if (voice.isConfigured) host(voice.baseUrl.ifBlank { voice.path })
+                    if (voice.isConfigured) host(Urls.resolve(voice.baseUrl, voice.path))
                     else "not configured"
                 ).append(" (").append(transcribeUse).append(')').append('\n')
                 if (allowCleartext) append("Plain http:// allowed").append('\n')
@@ -282,14 +282,6 @@ object ConfigImporter {
             else -> throw Invalid("\"allowCleartext\" must be true or false.")
         }
         if (root.has("allowCleartext")) applied += "allowCleartext"
-
-        if (Urls.isCleartext(baseUrl) && !allowCleartext) {
-            throw Invalid(
-                "baseUrl is plain http://, but \"allowCleartext\" is not true.\n\n" +
-                    "Add \"allowCleartext\": true to confirm the endpoint is yours " +
-                    "(a local Ollama or LM Studio, for example)."
-            )
-        }
 
         // A list of names rather than a flag per tool: adding a tool then costs a line in
         // the registry, not another boolean in every config file. Names are checked here,
@@ -387,12 +379,10 @@ object ConfigImporter {
         // and a switch between them, so trying the other one is a single line and never
         // costs the settings of the first.
         val selfHostedVoice = voiceBlock(
-            root, "transcribe", prefs.selfHostedVoice, Prefs.DEFAULT_SELF_HOSTED_VOICE,
-            allowCleartext, applied
+            root, "transcribe", prefs.selfHostedVoice, Prefs.DEFAULT_SELF_HOSTED_VOICE, applied
         )
         val cloudVoice = voiceBlock(
-            root, "transcribeCloud", prefs.cloudVoice, Prefs.DEFAULT_CLOUD_VOICE,
-            allowCleartext, applied
+            root, "transcribeCloud", prefs.cloudVoice, Prefs.DEFAULT_CLOUD_VOICE, applied
         )
 
         val transcribeUse = when {
@@ -408,6 +398,33 @@ object ConfigImporter {
             }
         }
         if (root.has("transcribeUse")) applied += "transcribeUse"
+
+        // ---- cleartext ----
+        // Checked once, on where the requests will really go, rather than field by field: a
+        // stored endpoint counts as much as one in the file, and a path that is a full address
+        // as much as a base URL. Otherwise a file could switch allowCleartext off and leave a
+        // plain http:// endpoint behind, to fail at every send instead of here.
+        if (!allowCleartext) {
+            val endpoints = listOf(
+                endpoint("baseUrl", baseUrl, "chatPath", chatPath),
+                endpoint("baseUrl", baseUrl, "modelsPath", modelsPath),
+                endpoint(
+                    "transcribe.baseUrl", selfHostedVoice.baseUrl,
+                    "transcribe.path", selfHostedVoice.path
+                ),
+                endpoint(
+                    "transcribeCloud.baseUrl", cloudVoice.baseUrl,
+                    "transcribeCloud.path", cloudVoice.path
+                )
+            )
+            endpoints.firstOrNull { (_, url) -> Urls.isCleartext(url) }?.let { (field, _) ->
+                throw Invalid(
+                    "$field is plain http://, but \"allowCleartext\" is not true.\n\n" +
+                        "Add \"allowCleartext\": true to confirm the endpoint is yours " +
+                        "(a local Ollama, LM Studio or whisper box, for example)."
+                )
+            }
+        }
 
         // A config from 1.1 names a model DeepSeek has since retired. It gets the model that
         // replaced it, rather than an import that works and a chat that fails on every send.
@@ -451,7 +468,6 @@ object ConfigImporter {
         name: String,
         current: Prefs.Voice,
         defaults: Prefs.Voice,
-        allowCleartext: Boolean,
         applied: MutableList<String>
     ): Prefs.Voice {
         if (!root.has(name)) return current
@@ -500,12 +516,6 @@ object ConfigImporter {
         if (voice.baseUrl.isNotBlank() && !Urls.isAbsolute(voice.baseUrl)) {
             throw Invalid("\"$name.baseUrl\" must start with http:// or https://.")
         }
-        if (Urls.isCleartext(voice.baseUrl) && !allowCleartext) {
-            throw Invalid(
-                "$name.baseUrl is plain http://, but \"allowCleartext\" is not true.\n\n" +
-                    "Add \"allowCleartext\": true to confirm the endpoint is yours."
-            )
-        }
         if (voice.path.isBlank()) {
             throw Invalid("\"$name.path\" cannot be blank.")
         }
@@ -534,6 +544,19 @@ object ConfigImporter {
         }
         return form.toString()
     }
+
+    /**
+     * Where one kind of request goes, named after the field that decides it: the path when it
+     * is a full address of its own, otherwise the base URL it follows. The address is "" for
+     * an endpoint that is not configured.
+     */
+    private fun endpoint(
+        baseField: String,
+        base: String,
+        pathField: String,
+        path: String
+    ): Pair<String, String> =
+        (if (Urls.isAbsolute(path)) pathField else baseField) to Urls.resolve(base, path)
 
     /**
      * A whole number, written as one - `90` - or as text - `"90"` - and null for anything

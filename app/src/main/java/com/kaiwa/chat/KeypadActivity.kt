@@ -19,8 +19,8 @@ abstract class KeypadActivity : AppCompatActivity() {
         if (event.keyCode == KeyEvent.KEYCODE_CALL) return true
         return super.dispatchKeyEvent(event)
     }
-
-    /** Keeps SEND from reaching the dialer while the dialog being built is up. */
-    protected fun AlertDialog.Builder.keepingSendKey(): AlertDialog.Builder =
-        setOnKeyListener { _, keyCode, _ -> keyCode == KeyEvent.KEYCODE_CALL }
 }
+
+/** Keeps SEND from reaching the dialer while the dialog being built is up. */
+fun AlertDialog.Builder.keepingSendKey(): AlertDialog.Builder =
+    setOnKeyListener { _, keyCode, _ -> keyCode == KeyEvent.KEYCODE_CALL }
