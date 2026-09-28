@@ -25,8 +25,10 @@ import java.io.InputStream
  *    out-of-range value changes nothing at all, rather than leaving a half-applied
  *    configuration behind.
  *
- * Voice input hangs off a nested `transcribe` object, because it is a different
- * service from the chat provider and needs its own URL, key and auth header.
+ * Voice input hangs off nested objects, because it is a different service from the chat
+ * provider and needs its own URL, key and auth header: `transcribe` for the self-hosted
+ * box, `transcribeCloud` for a hosted alternative, and `transcribeUse` naming the one the
+ * mic sends to.
  */
 object ConfigImporter {
 
@@ -168,13 +170,9 @@ object ConfigImporter {
         val timeoutSeconds: Int,
         val allowCleartext: Boolean,
         val tools: String,
-        val transcribeBaseUrl: String,
-        val transcribeApiKey: String,
-        val transcribePath: String,
-        val transcribeHeader: String,
-        val transcribeScheme: String,
-        val transcribeField: String,
-        val transcribeTimeoutSeconds: Int,
+        val selfHostedVoice: Prefs.Voice,
+        val cloudVoice: Prefs.Voice,
+        val transcribeUse: String,
         val applied: List<String>
     ) {
         fun applyTo(prefs: Prefs) {
@@ -194,29 +192,25 @@ object ConfigImporter {
             prefs.timeoutSeconds = timeoutSeconds
             prefs.allowCleartext = allowCleartext
             prefs.tools = tools
-            prefs.transcribeBaseUrl = transcribeBaseUrl
-            prefs.transcribeApiKey = transcribeApiKey
-            prefs.transcribePath = transcribePath
-            prefs.transcribeHeader = transcribeHeader
-            prefs.transcribeScheme = transcribeScheme
-            prefs.transcribeField = transcribeField
-            prefs.transcribeTimeoutSeconds = transcribeTimeoutSeconds
+            prefs.selfHostedVoice = selfHostedVoice
+            prefs.cloudVoice = cloudVoice
+            prefs.transcribeUse = transcribeUse
         }
 
         fun summary(source: String): String {
-            val host = baseUrl.substringAfter("://").substringBefore('/')
+            fun host(url: String) = url.substringAfter("://").substringBefore('/')
+            // The endpoint the mic will use, named after its block, so a switch to one that
+            // was never set up shows as such before anyone tries to record.
+            val voice = if (transcribeUse == Prefs.USE_CLOUD) cloudVoice else selfHostedVoice
             return buildString {
                 append("File: ").append(source).append('\n')
                 append("Model: ").append(model).append('\n')
-                append("Server: ").append(host).append('\n')
+                append("Server: ").append(host(baseUrl)).append('\n')
                 append("API key: ").append(if (apiKey.isBlank()) "not set" else "set").append('\n')
                 append("Voice: ").append(
-                    if (transcribeBaseUrl.isBlank()) {
-                        "not configured"
-                    } else {
-                        transcribeBaseUrl.substringAfter("://").substringBefore('/')
-                    }
-                ).append('\n')
+                    if (voice.isConfigured) host(voice.baseUrl.ifBlank { voice.path })
+                    else "not configured"
+                ).append(" (").append(transcribeUse).append(')').append('\n')
                 if (allowCleartext) append("Plain http:// allowed").append('\n')
                 append("Tools: ").append(readableTools(tools).ifEmpty { "none" }).append('\n')
                 append("Applied: ").append(applied.joinToString(", "))
@@ -374,81 +368,29 @@ object ConfigImporter {
         }
 
         // ---- voice input ----
-        // Its own nested object, because it is its own service. A partial object is
-        // fine, an explicit null clears a single field, and "transcribe": null switches
-        // voice input off altogether.
-        var transcribeBaseUrl = prefs.transcribeBaseUrl
-        var transcribeApiKey = prefs.transcribeApiKey
-        var transcribePath = prefs.transcribePath
-        var transcribeHeader = prefs.transcribeHeader
-        var transcribeScheme = prefs.transcribeScheme
-        var transcribeField = prefs.transcribeField
-        var transcribeTimeoutSeconds = prefs.transcribeTimeoutSeconds
+        // Two blocks kept side by side - the self-hosted box and the hosted alternative -
+        // and a switch between them, so trying the other one is a single line and never
+        // costs the settings of the first.
+        val selfHostedVoice = voiceBlock(
+            root, "transcribe", prefs.selfHostedVoice, allowCleartext, applied
+        )
+        val cloudVoice = voiceBlock(
+            root, "transcribeCloud", prefs.cloudVoice, allowCleartext, applied
+        )
 
-        if (root.has("transcribe")) {
-            val block = root.optJSONObject("transcribe")
-            when {
-                isUnset(root, "transcribe") -> {
-                    // Off: no endpoint and no key left behind.
-                    transcribeBaseUrl = ""
-                    transcribeApiKey = ""
-                    applied += "transcribe"
+        val transcribeUse = when {
+            !root.has("transcribeUse") -> prefs.transcribeUse
+            isUnset(root, "transcribeUse") -> Prefs.USE_SELF_HOSTED
+            else -> root.optString("transcribeUse").trim().also {
+                if (it != Prefs.USE_SELF_HOSTED && it != Prefs.USE_CLOUD) {
+                    throw Invalid(
+                        "\"transcribeUse\" must be \"${Prefs.USE_SELF_HOSTED}\" or " +
+                            "\"${Prefs.USE_CLOUD}\"."
+                    )
                 }
-                block == null -> throw Invalid(
-                    "\"transcribe\" must be a JSON object holding the transcription " +
-                        "endpoint's settings."
-                )
-                else -> {
-                    applied += "transcribe"
-
-                    // Absent keeps the current value; null or "" clears the field, and
-                    // for "scheme" and "header" an empty string is meaningful.
-                    fun sub(name: String, current: String): String = when {
-                        !block.has(name) -> current
-                        block.opt(name) === JSONObject.NULL -> ""
-                        else -> block.optString(name).trim()
-                    }
-
-                    transcribeBaseUrl = sub("baseUrl", transcribeBaseUrl).trimEnd('/')
-                    transcribeApiKey = sub("apiKey", transcribeApiKey)
-                    transcribePath = sub("path", transcribePath)
-                    transcribeHeader = sub("header", transcribeHeader)
-                    transcribeScheme = sub("scheme", transcribeScheme)
-                    transcribeField = sub("field", transcribeField)
-
-                    if (block.has("timeoutSeconds")) {
-                        val value = block.optInt("timeoutSeconds", -1)
-                        if (value < 5 || value > 1800) {
-                            throw Invalid(
-                                "\"transcribe.timeoutSeconds\" must be a whole number " +
-                                    "between 5 and 1800."
-                            )
-                        }
-                        transcribeTimeoutSeconds = value
-                    }
-                }
-            }
-
-            if (transcribeBaseUrl.isNotBlank() &&
-                !transcribeBaseUrl.startsWith("http://") &&
-                !transcribeBaseUrl.startsWith("https://")
-            ) {
-                throw Invalid("\"transcribe.baseUrl\" must start with http:// or https://.")
-            }
-            if (transcribeBaseUrl.startsWith("http://") && !allowCleartext) {
-                throw Invalid(
-                    "transcribe.baseUrl is plain http://, but \"allowCleartext\" is not " +
-                        "true.\n\nAdd \"allowCleartext\": true to confirm the endpoint is " +
-                        "yours."
-                )
-            }
-            if (transcribePath.isBlank()) {
-                throw Invalid("\"transcribe.path\" cannot be blank.")
-            }
-            if (transcribeField.isBlank()) {
-                throw Invalid("\"transcribe.field\" cannot be blank.")
             }
         }
+        if (root.has("transcribeUse")) applied += "transcribeUse"
 
         return Plan(
             baseUrl = baseUrl,
@@ -467,14 +409,108 @@ object ConfigImporter {
             timeoutSeconds = timeoutSeconds,
             allowCleartext = allowCleartext,
             tools = tools,
-            transcribeBaseUrl = transcribeBaseUrl,
-            transcribeApiKey = transcribeApiKey,
-            transcribePath = transcribePath,
-            transcribeHeader = transcribeHeader,
-            transcribeScheme = transcribeScheme,
-            transcribeField = transcribeField,
-            transcribeTimeoutSeconds = transcribeTimeoutSeconds,
+            selfHostedVoice = selfHostedVoice,
+            cloudVoice = cloudVoice,
+            transcribeUse = transcribeUse,
             applied = applied
         )
+    }
+
+    /**
+     * One transcription block, `transcribe` or `transcribeCloud`, laid over what is
+     * stored for it. Both take the same fields and the same rules as the rest of the
+     * config: a partial block is fine, an explicit null clears a single field, and a null
+     * block switches that endpoint off.
+     */
+    private fun voiceBlock(
+        root: JSONObject,
+        name: String,
+        current: Prefs.Voice,
+        allowCleartext: Boolean,
+        applied: MutableList<String>
+    ): Prefs.Voice {
+        if (!root.has(name)) return current
+
+        val block = root.optJSONObject(name)
+        val voice = when {
+            // Off: no endpoint and no key left behind.
+            isUnset(root, name) -> current.copy(baseUrl = "", apiKey = "")
+            block == null -> throw Invalid(
+                "\"$name\" must be a JSON object holding the transcription endpoint's settings."
+            )
+            else -> {
+                // Absent keeps the current value; null or "" clears the field, and for
+                // "scheme" and "header" an empty string is meaningful.
+                fun sub(field: String, value: String): String = when {
+                    !block.has(field) -> value
+                    block.opt(field) === JSONObject.NULL -> ""
+                    else -> block.optString(field).trim()
+                }
+
+                val timeoutSeconds = if (block.has("timeoutSeconds")) {
+                    val value = block.optInt("timeoutSeconds", -1)
+                    if (value < 5 || value > 1800) {
+                        throw Invalid(
+                            "\"$name.timeoutSeconds\" must be a whole number between 5 and 1800."
+                        )
+                    }
+                    value
+                } else {
+                    current.timeoutSeconds
+                }
+
+                Prefs.Voice(
+                    baseUrl = sub("baseUrl", current.baseUrl).trimEnd('/'),
+                    apiKey = sub("apiKey", current.apiKey),
+                    path = sub("path", current.path),
+                    header = sub("header", current.header),
+                    scheme = sub("scheme", current.scheme),
+                    field = sub("field", current.field),
+                    form = formFields(block, name, current.form),
+                    timeoutSeconds = timeoutSeconds
+                )
+            }
+        }
+        applied += name
+
+        if (voice.baseUrl.isNotBlank() &&
+            !voice.baseUrl.startsWith("http://") &&
+            !voice.baseUrl.startsWith("https://")
+        ) {
+            throw Invalid("\"$name.baseUrl\" must start with http:// or https://.")
+        }
+        if (voice.baseUrl.startsWith("http://") && !allowCleartext) {
+            throw Invalid(
+                "$name.baseUrl is plain http://, but \"allowCleartext\" is not true.\n\n" +
+                    "Add \"allowCleartext\": true to confirm the endpoint is yours."
+            )
+        }
+        if (voice.path.isBlank()) {
+            throw Invalid("\"$name.path\" cannot be blank.")
+        }
+        if (voice.field.isBlank()) {
+            throw Invalid("\"$name.field\" cannot be blank.")
+        }
+        return voice
+    }
+
+    /**
+     * A block's `form`: the plain fields sent up beside the audio, such as the `model`
+     * that OpenAI, Groq and Mistral all require. Each value goes up as one form field, so
+     * only text, numbers and true/false make sense; null leaves a field out.
+     */
+    private fun formFields(block: JSONObject, name: String, current: String): String {
+        if (!block.has("form")) return current
+        if (block.isNull("form")) return "{}"
+        val form = block.optJSONObject("form") ?: throw Invalid(
+            "\"$name.form\" must be a JSON object, e.g. {\"model\": \"whisper-1\"}."
+        )
+        for (field in form.keys()) {
+            val value = form.opt(field)
+            if (value is JSONObject || value is JSONArray) {
+                throw Invalid("\"$name.form.$field\" must be text, a number or true/false.")
+            }
+        }
+        return form.toString()
     }
 }

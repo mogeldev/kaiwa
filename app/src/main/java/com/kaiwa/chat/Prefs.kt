@@ -10,9 +10,10 @@ import android.content.Context
  * exists so the app can talk to APIs that are OpenAI-shaped but not DeepSeek (Azure,
  * OpenRouter, a local Ollama), and is normally set through the config import.
  *
- * The `transcribe*` group is separate again, because voice input is a different
- * service from the chat API: a self-hosted whisper box rather than the chat provider,
- * with its own URL, its own key and its own auth header.
+ * The voice group is separate again, because voice input is a different service from
+ * the chat API, with its own URL, its own key and its own auth header. There are two of
+ * it - the self-hosted whisper box and a hosted alternative - and [transcribeUse] picks
+ * the one the mic sends to.
  */
 class Prefs(context: Context) {
 
@@ -88,7 +89,7 @@ class Prefs(context: Context) {
      * The manifest sets `usesCleartextTraffic="true"` because cleartext policy cannot
      * be changed at runtime (it is compiled into the APK), so this flag is the real
      * gate: [ApiClient] refuses any http:// URL unless it is set. It covers the
-     * transcription endpoint too, which is often the one that actually needs it.
+     * transcription endpoints too, which are often the ones that actually need it.
      */
     var allowCleartext: Boolean
         get() = sp.getBoolean(KEY_ALLOW_CLEARTEXT, false)
@@ -104,67 +105,115 @@ class Prefs(context: Context) {
         get() = sp.getString(KEY_TOOLS, EMPTY_ARRAY).orEmpty()
         set(value) = sp.edit().putString(KEY_TOOLS, value.trim()).apply()
 
-    // ---- Voice input: the speech-to-text endpoint. ----
+    // ---- Voice input: the speech-to-text endpoints. ----
 
     /**
-     * Where recordings are transcribed. Blank switches voice input off, and the mic
-     * says so rather than failing at the point of use.
+     * The self-hosted faster-whisper box this was built against. Its settings sit under
+     * the keys the single endpoint always had, so an install that predates the cloud
+     * profile keeps what it stored.
      */
-    var transcribeBaseUrl: String
-        get() = sp.getString(KEY_TRANSCRIBE_BASE_URL, "").orEmpty()
-        set(value) = sp.edit()
-            .putString(KEY_TRANSCRIBE_BASE_URL, value.trim().trimEnd('/'))
-            .apply()
+    var selfHostedVoice: Voice
+        get() = readVoice(SELF_HOSTED)
+        set(value) = writeVoice(SELF_HOSTED, value)
 
-    var transcribeApiKey: String
-        get() = sp.getString(KEY_TRANSCRIBE_API_KEY, "").orEmpty()
-        set(value) = sp.edit().putString(KEY_TRANSCRIBE_API_KEY, value.trim()).apply()
-
-    var transcribePath: String
-        get() = sp.getString(KEY_TRANSCRIBE_PATH, DEFAULT_TRANSCRIBE_PATH)
-            ?: DEFAULT_TRANSCRIBE_PATH
-        set(value) = sp.edit().putString(KEY_TRANSCRIBE_PATH, value.trim()).apply()
+    /** The alternative: a hosted service in OpenAI's shape - OpenAI, Groq, Mistral. */
+    var cloudVoice: Voice
+        get() = readVoice(CLOUD)
+        set(value) = writeVoice(CLOUD, value)
 
     /**
-     * The header the transcribe key travels in. faster-whisper-fastapi uses
-     * `X-API-Key`, and a bare key with no scheme - not OpenAI's
-     * `Authorization: Bearer`.
+     * Which of the two the mic sends to, [USE_SELF_HOSTED] or [USE_CLOUD]. Both stay
+     * stored either way, so switching is this one value rather than a block rewritten.
      */
-    var transcribeHeader: String
-        get() = sp.getString(KEY_TRANSCRIBE_HEADER, DEFAULT_TRANSCRIBE_HEADER)
-            ?: DEFAULT_TRANSCRIBE_HEADER
-        set(value) = sp.edit().putString(KEY_TRANSCRIBE_HEADER, value.trim()).apply()
+    var transcribeUse: String
+        get() = sp.getString(KEY_TRANSCRIBE_USE, USE_SELF_HOSTED) ?: USE_SELF_HOSTED
+        set(value) = sp.edit().putString(KEY_TRANSCRIBE_USE, value.trim()).apply()
 
-    /** Prefix in front of the transcribe key. Blank by default, as this API wants. */
-    var transcribeScheme: String
-        get() = sp.getString(KEY_TRANSCRIBE_SCHEME, "").orEmpty()
-        set(value) = sp.edit().putString(KEY_TRANSCRIBE_SCHEME, value.trim()).apply()
+    /** The endpoint recordings go to right now. */
+    val voice: Voice
+        get() = if (transcribeUse == USE_CLOUD) cloudVoice else selfHostedVoice
 
-    /** The multipart form field the audio file is uploaded as. */
-    var transcribeField: String
-        get() = sp.getString(KEY_TRANSCRIBE_FIELD, DEFAULT_TRANSCRIBE_FIELD)
-            ?: DEFAULT_TRANSCRIBE_FIELD
-        set(value) = sp.edit().putString(KEY_TRANSCRIBE_FIELD, value.trim()).apply()
+    val isVoiceConfigured: Boolean get() = voice.isConfigured
 
     /**
-     * Seconds to wait for a transcript.
+     * One speech-to-text endpoint, read and written as a whole.
      *
-     * Deliberately not [timeoutSeconds]: transcription on a CPU box costs about 23
-     * seconds before it has looked at the audio, then roughly 0.4 seconds per second
-     * of speech. The chat timeout would cut off every recording.
+     * [timeoutSeconds] is deliberately not the chat timeout: transcription on a CPU box
+     * costs about 23 seconds before it has looked at the audio, then roughly 0.4 seconds
+     * per second of speech, and the chat timeout would cut off every recording.
      */
-    var transcribeTimeoutSeconds: Int
-        get() = sp.getInt(KEY_TRANSCRIBE_TIMEOUT_SECONDS, DEFAULT_TRANSCRIBE_TIMEOUT_SECONDS)
-        set(value) = sp.edit().putInt(KEY_TRANSCRIBE_TIMEOUT_SECONDS, value).apply()
+    data class Voice(
+        /** Blank switches voice input off, and the mic says so rather than failing later. */
+        val baseUrl: String,
+        val apiKey: String,
+        val path: String,
+        /**
+         * `X-API-Key` with a bare key for faster-whisper-fastapi, `Authorization: Bearer`
+         * for the hosted services.
+         */
+        val header: String,
+        val scheme: String,
+        /** The multipart form field the audio file is uploaded as. */
+        val field: String,
+        /**
+         * Extra multipart fields sent ahead of the file, as a JSON object - the `model`
+         * that OpenAI-style services refuse to work without.
+         */
+        val form: String,
+        val timeoutSeconds: Int
+    ) {
+        /**
+         * Whether the mic has anywhere to send to. The key is optional, because a box on
+         * the LAN usually has none.
+         */
+        val isConfigured: Boolean
+            get() = baseUrl.isNotBlank() ||
+                path.startsWith("http://") ||
+                path.startsWith("https://")
+    }
 
-    /**
-     * Whether the mic has anywhere to send to. The key is optional, because a box on
-     * the LAN usually has none.
-     */
-    val isVoiceConfigured: Boolean
-        get() = transcribeBaseUrl.isNotBlank() ||
-            transcribePath.startsWith("http://") ||
-            transcribePath.startsWith("https://")
+    /** Where one endpoint's settings are stored, and what it assumes when none are. */
+    private class Profile(
+        val prefix: String,
+        val path: String,
+        val header: String,
+        val scheme: String,
+        val field: String,
+        val timeoutSeconds: Int
+    )
+
+    private fun readVoice(profile: Profile): Voice {
+        fun text(key: String, default: String) =
+            sp.getString(profile.prefix + key, default) ?: default
+
+        return Voice(
+            baseUrl = text(KEY_VOICE_BASE_URL, ""),
+            apiKey = text(KEY_VOICE_API_KEY, ""),
+            path = text(KEY_VOICE_PATH, profile.path),
+            header = text(KEY_VOICE_HEADER, profile.header),
+            scheme = text(KEY_VOICE_SCHEME, profile.scheme),
+            field = text(KEY_VOICE_FIELD, profile.field),
+            form = text(KEY_VOICE_FORM, EMPTY_OBJECT),
+            timeoutSeconds = sp.getInt(
+                profile.prefix + KEY_VOICE_TIMEOUT_SECONDS,
+                profile.timeoutSeconds
+            )
+        )
+    }
+
+    private fun writeVoice(profile: Profile, voice: Voice) {
+        val prefix = profile.prefix
+        sp.edit()
+            .putString(prefix + KEY_VOICE_BASE_URL, voice.baseUrl.trim().trimEnd('/'))
+            .putString(prefix + KEY_VOICE_API_KEY, voice.apiKey.trim())
+            .putString(prefix + KEY_VOICE_PATH, voice.path.trim())
+            .putString(prefix + KEY_VOICE_HEADER, voice.header.trim())
+            .putString(prefix + KEY_VOICE_SCHEME, voice.scheme.trim())
+            .putString(prefix + KEY_VOICE_FIELD, voice.field.trim())
+            .putString(prefix + KEY_VOICE_FORM, voice.form.trim())
+            .putInt(prefix + KEY_VOICE_TIMEOUT_SECONDS, voice.timeoutSeconds)
+            .apply()
+    }
 
     /**
      * Which conversation the chat screen is showing. The chat list writes this and
@@ -196,11 +245,32 @@ class Prefs(context: Context) {
         const val DEFAULT_MODELS_PATH = "/models"
         const val DEFAULT_TIMEOUT_SECONDS = 90
 
+        /** The values [transcribeUse] takes, as the config file spells them. */
+        const val USE_SELF_HOSTED = "selfhosted"
+        const val USE_CLOUD = "cloud"
+
         /** The shape of the self-hosted faster-whisper setup this was built against. */
-        const val DEFAULT_TRANSCRIBE_PATH = "/v2/transcribe"
-        const val DEFAULT_TRANSCRIBE_HEADER = "X-API-Key"
-        const val DEFAULT_TRANSCRIBE_FIELD = "audio"
-        const val DEFAULT_TRANSCRIBE_TIMEOUT_SECONDS = 300
+        private val SELF_HOSTED = Profile(
+            prefix = "transcribe",
+            path = "/v2/transcribe",
+            header = "X-API-Key",
+            scheme = "",
+            field = "audio",
+            timeoutSeconds = 300
+        )
+
+        /**
+         * OpenAI's shape, which Groq and Mistral share. The model is left to `form`,
+         * because no one name works with all three.
+         */
+        private val CLOUD = Profile(
+            prefix = "transcribe_cloud",
+            path = "/audio/transcriptions",
+            header = "Authorization",
+            scheme = "Bearer",
+            field = "file",
+            timeoutSeconds = 120
+        )
 
         /** Short replies are a feature on a 320dp screen. */
         const val DEFAULT_SYSTEM_PROMPT =
@@ -226,13 +296,18 @@ class Prefs(context: Context) {
         private const val KEY_TIMEOUT_SECONDS = "timeout_seconds"
         private const val KEY_ALLOW_CLEARTEXT = "allow_cleartext"
         private const val KEY_TOOLS = "tools"
-        private const val KEY_TRANSCRIBE_BASE_URL = "transcribe_base_url"
-        private const val KEY_TRANSCRIBE_API_KEY = "transcribe_api_key"
-        private const val KEY_TRANSCRIBE_PATH = "transcribe_path"
-        private const val KEY_TRANSCRIBE_HEADER = "transcribe_header"
-        private const val KEY_TRANSCRIBE_SCHEME = "transcribe_scheme"
-        private const val KEY_TRANSCRIBE_FIELD = "transcribe_field"
-        private const val KEY_TRANSCRIBE_TIMEOUT_SECONDS = "transcribe_timeout_seconds"
+        private const val KEY_TRANSCRIBE_USE = "transcribe_use"
+
+        // Each follows a profile's prefix: "transcribe" + "_base_url" is the key the single
+        // endpoint always used.
+        private const val KEY_VOICE_BASE_URL = "_base_url"
+        private const val KEY_VOICE_API_KEY = "_api_key"
+        private const val KEY_VOICE_PATH = "_path"
+        private const val KEY_VOICE_HEADER = "_header"
+        private const val KEY_VOICE_SCHEME = "_scheme"
+        private const val KEY_VOICE_FIELD = "_field"
+        private const val KEY_VOICE_FORM = "_form"
+        private const val KEY_VOICE_TIMEOUT_SECONDS = "_timeout_seconds"
         private const val KEY_ACTIVE_CHAT_ID = "active_chat_id"
     }
 }

@@ -54,6 +54,7 @@
     <string name="hint_recording">Recording\u2026 press \u25A0 to stop.</string>
     <string name="mic_denied">Voice input needs microphone access.</string>
     <string name="mic_not_configured">Voice input is not set up. Add a \"transcribe\" section to your config file.</string>
+    <string name="mic_not_configured_cloud">Voice input is set to \"cloud\", but \"transcribeCloud\" is not set up in your config file.</string>
     <string name="mic_failed">Could not start recording:\n%1$s</string>
     <string name="mic_nothing_recorded">Nothing was recorded.</string>
     <string name="mic_nothing_transcribed">No speech was recognised. Try again.</string>

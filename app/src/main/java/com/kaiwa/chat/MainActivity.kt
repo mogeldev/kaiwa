@@ -275,7 +275,10 @@ class MainActivity : KeypadActivity() {
         if (transcribing || sending) return
 
         if (!prefs.isVoiceConfigured) {
-            toast(R.string.mic_not_configured)
+            toast(
+                if (prefs.transcribeUse == Prefs.USE_CLOUD) R.string.mic_not_configured_cloud
+                else R.string.mic_not_configured
+            )
             return
         }
 

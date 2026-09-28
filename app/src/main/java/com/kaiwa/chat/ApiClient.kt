@@ -33,9 +33,9 @@ import javax.net.ssl.SSLException
  *
  * Everything that varies between providers comes from [Prefs]: the auth header and
  * scheme, the request paths, extra headers/query/body fields, and the timeouts. The
- * transcription endpoint carries its own copy of all of it, because it is a different
- * service - a self-hosted whisper box, not the chat provider - with its own key and a
- * read timeout measured in minutes rather than seconds.
+ * transcription endpoints carry their own copy of all of it, because they are a different
+ * service from the chat provider - a self-hosted whisper box, or a hosted one in OpenAI's
+ * shape - each with its own key and a read timeout of its own.
  *
  * All calls block; callers must run them off the main thread.
  */
@@ -287,19 +287,22 @@ object ApiClient {
      * Uploads a recorded voice note and returns the transcribed text.
      *
      * A different service from the chat API, and a different shape: the audio goes up
-     * as multipart/form-data, the key travels in its own header (`X-API-Key` for
-     * faster-whisper-fastapi, with no scheme in front of it), and the reply is
-     * `{"status":"ok","response":"..."}` rather than an OpenAI choices array.
+     * as multipart/form-data to whichever endpoint [Prefs.transcribeUse] names, with its
+     * key in that endpoint's own header. faster-whisper-fastapi wants the file in
+     * `audio`, a bare key in `X-API-Key`, and answers `{"status":"ok","response":"..."}`;
+     * OpenAI-style services want it in `file`, a `model` field beside it - which the
+     * block's `form` supplies - and answer `{"text":"..."}`.
      *
-     * The read timeout comes from [Prefs.transcribeTimeoutSeconds], not the chat
-     * timeout: this box spends about 23 seconds on a request before it has even
-     * looked at the audio, so 90 seconds would cut off every recording.
+     * The read timeout is the endpoint's own, not the chat timeout: the self-hosted box
+     * spends about 23 seconds on a request before it has even looked at the audio, so
+     * 90 seconds would cut off every recording.
      */
     fun transcribe(prefs: Prefs, audio: File): Result {
+        val voice = prefs.voice
         val endpoint = buildEndpoint(
             prefs = prefs,
-            path = prefs.transcribePath,
-            base = prefs.transcribeBaseUrl,
+            path = voice.path,
+            base = voice.baseUrl,
             // The configured query parameters belong to the chat API (Azure's
             // api-version, say). The transcription box is a different service and
             // would be sent parameters it never asked for.
@@ -310,10 +313,22 @@ object ApiClient {
         }
 
         val boundary = "----KaiwaBoundary${System.currentTimeMillis()}"
+        val form = parseObject(voice.form)
         val head = buildString {
+            // The plain fields go first, the file last. One set to null is left out,
+            // the same as a header.
+            form.keys().forEach { name ->
+                if (!form.isNull(name)) {
+                    append("--").append(boundary).append(CRLF)
+                    append("Content-Disposition: form-data; name=\"").append(name).append('"')
+                        .append(CRLF)
+                    append(CRLF)
+                    append(form.optString(name)).append(CRLF)
+                }
+            }
             append("--").append(boundary).append(CRLF)
             append("Content-Disposition: form-data; name=\"")
-                .append(prefs.transcribeField)
+                .append(voice.field)
                 .append("\"; filename=\"")
                 .append(audio.name)
                 .append('"').append(CRLF)
@@ -332,10 +347,10 @@ object ApiClient {
                 audio.inputStream().use { it.copyTo(out) }
                 out.write(tail)
             },
-            auth = Auth(prefs.transcribeHeader, prefs.transcribeScheme, prefs.transcribeApiKey),
+            auth = Auth(voice.header, voice.scheme, voice.apiKey),
             // Headers configured for the chat provider must not ride along here.
             extraHeaders = EMPTY_OBJECT,
-            readTimeoutSeconds = prefs.transcribeTimeoutSeconds
+            readTimeoutSeconds = voice.timeoutSeconds
         ) { raw -> Result.Success(extractTranscript(raw)) }
     }
 
@@ -610,8 +625,8 @@ object ApiClient {
      * faster-whisper-fastapi answers `{"status":"ok","response":" Hello, this is a
      * test."}` - the leading space is theirs, hence the trim. A blank result is
      * returned as-is rather than papered over, because "the recording held no speech"
-     * is something the caller has to decide what to do about. `text` is accepted too,
-     * for other speech-to-text services.
+     * is something the caller has to decide what to do about. `text` is accepted too:
+     * it is OpenAI's shape, and Groq and Mistral answer the same way.
      */
     private fun extractTranscript(raw: String): String {
         val json = JSONObject(raw)

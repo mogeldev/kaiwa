@@ -387,8 +387,9 @@ handset, and `Download` is four presses down from the top level.
 | `allowCleartext` | `false` | Required for any `http://` endpoint |
 | `tools` | `[]` | Which of the app's tools the chat request advertises |
 
-Voice input is configured separately, in a nested `transcribe` object, because it is a
-different service from the chat provider - see [Voice input](#voice-input).
+Voice input is configured separately, in the nested `transcribe` and `transcribeCloud`
+objects with `transcribeUse` choosing between them, because it is a different service from
+the chat provider - see [Voice input](#voice-input).
 
 ### Examples
 
@@ -645,27 +646,73 @@ reply is still on its way when they arrive, they wait for it and go out the mome
 Either way they go straight to the chat, not through the message box, so nothing typed there
 in the meantime is lost and a long transcript is not cut to the box's 4000 characters.
 
-### The endpoint
+### The endpoints
+
+Two endpoints can be configured side by side, each in a block of its own, and
+`transcribeUse` names the one the mic sends to:
+
+| `transcribeUse` | Block | For |
+| --- | --- | --- |
+| `selfhosted` (default) | `transcribe` | the self-hosted box below |
+| `cloud` | `transcribeCloud` | a hosted service in OpenAI's shape - OpenAI, Groq, Mistral |
+
+Both blocks stay stored whichever one is in use, each with its own key, so switching is a
+single line: `{"transcribeUse": "cloud"}` is a complete config file, and importing it changes
+nothing else. With `cloud`, recordings leave your own server and go to that provider.
+
+#### Self-hosted: `transcribe`
 
 The shape this was built against is
 [faster-whisper-fastapi](https://github.com/mogeldev/faster-whisper-setup): a
 `multipart/form-data` POST with the audio in an `audio` field, the key in `X-API-Key` with
-**no scheme in front of it**, and `{"status":"ok","response":"…"}` coming back. A plain
-`{"text":"…"}` is accepted too, for services that follow the more common shape.
+**no scheme in front of it**, and `{"status":"ok","response":"…"}` coming back.
 
 | Field | Default | Notes |
 | --- | --- | --- |
-| `transcribe.baseUrl` | unset | Blank switches voice input off, and the mic says so |
+| `transcribe.baseUrl` | unset | Blank switches this endpoint off, and the mic says so |
 | `transcribe.apiKey` | `""` | Optional - a box on the LAN usually has none |
 | `transcribe.path` | `/v2/transcribe` | May be an absolute URL |
 | `transcribe.header` | `X-API-Key` | Not OpenAI's `Authorization` |
 | `transcribe.scheme` | `""` | Blank sends the bare key, which this API wants |
 | `transcribe.field` | `audio` | The multipart form field the file is sent as |
+| `transcribe.form` | `{}` | Extra form fields sent ahead of the file; this box needs none |
 | `transcribe.timeoutSeconds` | `300` | 5-1800. Deliberately not `timeoutSeconds` |
 
-It is a nested object and takes the same rules as the rest of the config: partial is fine, an
-explicit `null` clears one field, and `"transcribe": null` switches voice input off
-altogether. The `transcribe` block in `config.example.json` spells out every field.
+#### Hosted: `transcribeCloud`
+
+The same fields, with defaults in OpenAI's shape: the file in `file`, the key as
+`Authorization: Bearer`, and `{"text":"…"}` coming back. These services also refuse a request
+without a `model` field beside the file, which is what `form` is for.
+
+| Field | Default |
+| --- | --- |
+| `transcribeCloud.baseUrl` | unset |
+| `transcribeCloud.apiKey` | `""` |
+| `transcribeCloud.path` | `/audio/transcriptions` |
+| `transcribeCloud.header` | `Authorization` |
+| `transcribeCloud.scheme` | `Bearer` |
+| `transcribeCloud.field` | `file` |
+| `transcribeCloud.form` | `{}` - the `model` goes here |
+| `transcribeCloud.timeoutSeconds` | `120` |
+
+Between providers only the base URL, the key and the model change:
+
+| Provider | `baseUrl` | `form` |
+| --- | --- | --- |
+| OpenAI | `https://api.openai.com/v1` | `{"model": "gpt-4o-mini-transcribe"}` - or `gpt-4o-transcribe`, `whisper-1` |
+| Groq | `https://api.groq.com/openai/v1` | `{"model": "whisper-large-v3-turbo"}` |
+| Mistral | `https://api.mistral.ai/v1` | `{"model": "voxtral-mini-latest"}` |
+
+`form` takes the other plain fields these APIs share as well, such as `"language": "de"`,
+which improves accuracy and latency. Leave `response_format` alone: the default JSON reply is
+the one the app reads. Services with a protocol of their own - Deepgram, Google, AssemblyAI -
+are not supported.
+
+#### Rules and timeouts
+
+Both blocks take the same rules as the rest of the config: partial is fine, an explicit
+`null` clears one field, and `"transcribe": null` or `"transcribeCloud": null` switches that
+endpoint off altogether. `config.example.json` spells out every field of both.
 
 `transcribe.timeoutSeconds` is separate from `timeoutSeconds` on purpose. Transcription on a
 CPU box costs about **23 seconds of fixed overhead** before it looks at the audio, then
@@ -673,8 +720,11 @@ roughly **0.4 seconds per second of speech**, so the chat timeout would cut off 
 recording. Expect a minute or more for a long one, and note that the box serialises
 requests: a second waits for the first.
 
-`allowCleartext` covers this endpoint as well as the chat API, which is usually the one that
-needs it - a speech-to-text box on the LAN.
+A hosted service answers in seconds, hence the shorter default for
+`transcribeCloud.timeoutSeconds`.
+
+`allowCleartext` covers both endpoints as well as the chat API, and a speech-to-text box on the
+LAN is usually the one that needs it.
 
 ### Why the audio is AAC and not Opus
 
@@ -688,7 +738,7 @@ What the hardware can actually produce is AAC-LC, AMR and FLAC. AAC in an MPEG-4
 wins: FLAC is lossless and far too large for speech, and AMR-WB is audibly poor. At
 **16 kHz mono, 32 kbps** - ample for speech - five minutes is under 1.5 MB, comfortably
 inside the 25 MB the reverse proxy accepts, and PyAV decodes m4a on the far side, so nothing
-has to be converted.
+has to be converted. OpenAI and Groq take m4a as well, and 25 MB is their limit too.
 
 Recordings are written to the app's cache directory: private to the app, no storage
 permission, and deleted as soon as the upload finishes.
