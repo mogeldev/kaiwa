@@ -24,8 +24,8 @@ android {
         // Target device: KYOCERA NP902KC, Android 8.1 (API 27).
         minSdk = 27
         targetSdk = 36
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
     }
 
     // Only created when keystore.properties is present, so a fresh clone is not blocked.
