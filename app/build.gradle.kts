@@ -5,11 +5,9 @@ plugins {
     id("com.android.application")
 }
 
-// Release signing comes from keystore.properties at the repo root, which is committed along
-// with the keystore itself: this key is the app's identity on the device, and every future
-// update has to be signed with the same one, so the repository doubles as its backup - see
-// "The signing key is in this repository" in the README. A clone without that file still
-// builds; the release APK just comes out unsigned.
+// Release signing comes from keystore.properties at the repo root, which names the keystore,
+// its alias and its passwords. Without that file the project still builds; the release APK
+// just comes out unsigned.
 val keystoreFile = rootProject.file("keystore.properties")
 val keystoreProps = Properties().apply {
     if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) }
