@@ -60,14 +60,13 @@ $env:ANDROID_HOME = "C:\Users\admin\AppData\Local\Android\Sdk"
 
 ## Where things stand
 
+- **1.9 is tested on the NP902KC and works** (2026-09-30), and with it everything from 1.2
+  on. Later releases are untested again until the owner reports back.
 - The code review of 2026-09-28 is worked through as of **1.8**: every finding is fixed except
-  two cleanup items the owner deferred until the app can be tested on the handset -
-  **D**, the header copied into four layouts and activities, and **F**, keypad focus solved
-  two different ways (MainActivity by fixed targets, ApiSettingsActivity by caret line).
-  Do not start either unasked; both touch keypad navigation.
-- **Releases 1.2 to 1.8 have not run on the NP902KC yet.** The owner tests later; once they
-  report back, the riskiest areas are the keypad changes (1.5), voice switching (1.4), the
-  1.1 config upgrade with thinking (1.6) and per-chat waiting (1.8).
+  two cleanup items the owner has put off for later - **D**, the header copied into four
+  layouts and activities, and **F**, keypad focus solved two different ways (MainActivity by
+  fixed targets, ApiSettingsActivity by caret line). Do not start either unasked; both touch
+  keypad navigation and need a handset test afterwards.
 - `android:allowBackup="true"` is intended and stays.
 
 ## Decisions worth knowing
@@ -82,6 +81,8 @@ $env:ANDROID_HOME = "C:\Users\admin\AppData\Local\Android\Sdk"
 - **Config rules**: `null` restores a field's default (a scheme is the exception: no
   scheme); whole numbers are checked strictly; cleartext is checked once on the endpoints
   requests actually use (`Urls.resolve`); redirects are reported, never followed.
+- **API settings** are saved only by Save, all fields or none; Back drops edits, and Test
+  connection tries the typed values on a snapshot without saving them.
 - **Requests** read a frozen copy of the settings (`Prefs.snapshot()`), and a chat takes one
   question at a time (`MainActivity.awaitingReply`).
 - **No libraries**: `HttpURLConnection` and `org.json` only; the tools share `Http.kt`.
