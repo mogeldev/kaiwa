@@ -476,9 +476,10 @@ sounds poor. Recordings go to the app's cache and are deleted once uploaded.
 - **Test connection**, or SEND, calls `GET /models`: it checks the key, lists the models, and
   on the handset triggers the network consent dialog. It needs a key only where chatting does.
   The button stays enabled during a test - disabling it would throw focus to Back.
-- Leaving saves the fields, so Back, Save and the system Back are the same. A Base URL that is
-  not an `http://` or `https://` address is not saved, and the status line - or a toast on the
-  way out - says so.
+- Nothing is saved automatically: only **Save** stores the form, and Back or the system Back
+  leave the settings as they were. Test connection tries what is typed without saving it. With
+  a Base URL that is not an `http://` or `https://` address, Save stores nothing and the status
+  line says so.
 - The form fits the screen without scrolling, since there is no finger to scroll with; only
   the test result scrolls itself into view.
 

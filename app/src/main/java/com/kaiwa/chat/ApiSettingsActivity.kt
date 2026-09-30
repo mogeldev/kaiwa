@@ -6,7 +6,6 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
-import android.widget.Toast
 import com.kaiwa.chat.databinding.ActivityApiSettingsBinding
 
 /**
@@ -41,19 +40,9 @@ class ApiSettingsActivity : KeypadActivity() {
 
         binding.buttonBack.setOnClickListener { finish() }
         binding.buttonTest.setOnClickListener { testConnection() }
+        // Only Save writes the form. Back, and the system Back, leave it as it was stored.
         binding.buttonSave.setOnClickListener {
-            if (persistFields()) finish() else showStatus(getString(R.string.invalid_base_url))
-        }
-    }
-
-    /**
-     * Also save when leaving via Back, so a typed key is never silently lost. A base URL that
-     * could not be saved is said on the way out, since the status line leaves with the screen.
-     */
-    override fun onPause() {
-        super.onPause()
-        if (!persistFields() && isFinishing) {
-            Toast.makeText(this, R.string.invalid_base_url, Toast.LENGTH_LONG).show()
+            if (writeFields(prefs)) finish() else showStatus(getString(R.string.invalid_base_url))
         }
     }
 
@@ -107,31 +96,35 @@ class ApiSettingsActivity : KeypadActivity() {
     }
 
     /**
-     * Saves the form, and says whether all of it could be. A base URL that is not an http://
-     * or https:// address stays as it was, since every request would fail on it; the rest is
-     * saved regardless, so a typed key is never lost over it.
+     * Writes the form into [target], all of it or nothing: a base URL that is not an http://
+     * or https:// address would fail every request, so the form is kept on screen to be
+     * fixed instead.
      */
-    private fun persistFields(): Boolean {
-        prefs.apiKey = binding.editApiKey.text.toString()
-        prefs.model = binding.editModel.text.toString().ifBlank { Prefs.DEFAULT_MODEL }
-        prefs.systemPrompt = binding.editSystemPrompt.text.toString()
-
+    private fun writeFields(target: Prefs): Boolean {
         val baseUrl = binding.editBaseUrl.text.toString().trim().ifBlank { Prefs.DEFAULT_BASE_URL }
         if (!Urls.isAbsolute(baseUrl)) return false
-        prefs.baseUrl = baseUrl
+
+        target.apiKey = binding.editApiKey.text.toString()
+        target.baseUrl = baseUrl
+        target.model = binding.editModel.text.toString().ifBlank { Prefs.DEFAULT_MODEL }
+        target.systemPrompt = binding.editSystemPrompt.text.toString()
         return true
     }
 
     private fun testConnection() {
         if (testing) return
-        if (!persistFields()) {
+
+        // The test runs on what is typed, not on what is stored, and saves none of it: it
+        // works on a copy of the settings with the form written into it.
+        val candidate = prefs.snapshot()
+        if (!writeFields(candidate)) {
             showStatus(getString(R.string.invalid_base_url))
             return
         }
 
         // The chat screen's own rule: a key, or a local http:// server the config allowed,
         // which normally has none.
-        if (!prefs.isConfigured) {
+        if (!candidate.isConfigured) {
             showStatus(getString(R.string.need_api_key))
             return
         }
@@ -142,9 +135,8 @@ class ApiSettingsActivity : KeypadActivity() {
         testing = true
         showStatus(getString(R.string.testing))
 
-        val currentPrefs = prefs.snapshot()
         Thread {
-            val result = ApiClient.listModels(currentPrefs)
+            val result = ApiClient.listModels(candidate)
             main.post {
                 showStatus(
                     when (result) {
