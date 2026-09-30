@@ -23,6 +23,18 @@ owner wants to work, how to build and check, where things stand, and what was de
 - No personal data in code, docs or commits, and credentials only ever in config files, never
   in code.
 
+## Two repositories
+
+- **`mogeldev/kaiwa-dev`** (this one) is the development environment and **stays private**:
+  the signing keystore and `keystore.properties` are committed in it, and its history keeps
+  them for good. Never make it public, fork it publicly or push its history anywhere else.
+- **`mogeldev/kaiwa`** is public: the plain source code, the released APKs and a user-facing
+  README, under the MIT licence. It has its own history, never this one's, and leaves out
+  `kaiwa-release.jks`, `keystore.properties`, `CLAUDE.md` and `dev.ps1`; its `.gitignore`
+  keeps the signing files out, and its README is written for users, not for this machine.
+- A release is copied over by hand, only when the owner asks: the source at the release tag
+  as one commit, the same tag, and the same signed APK as a release.
+
 ## Build and check
 
 On the dev machine (a Windows VM):
