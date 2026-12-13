@@ -15,8 +15,7 @@ key.txt
 secrets.properties
 config.json
 
-# The release signing identity is committed on purpose. kaiwa-release.jks and
-# keystore.properties are in the repository because the key cannot be regenerated and the
-# repo is its backup - see "The signing key is in this repository" in the README. That makes
-# this repository a secret: do not make it public, and do not fork it somewhere public.
-# They are deliberately NOT listed here.
+# Release signing: the keystore and its passwords never belong in this repository.
+*.jks
+*.keystore
+keystore.properties

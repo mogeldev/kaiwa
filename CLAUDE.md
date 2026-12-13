@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Context for Claude Code when working on this repository. The README is the full
+Context for Claude Code when working on this repository. The README is the user-facing
 documentation of the app; this file holds what a session needs on top of it: how the
 owner wants to work, how to build and check, where things stand, and what was decided.
 
@@ -18,22 +18,20 @@ owner wants to work, how to build and check, where things stand, and what was de
 - **Clean history.** Split work into `fix:` / `feat:` / `refactor:` / `docs:` / `config:`
   commits, each of which compiles on its own; the version bump is a commit of its own,
   `release: X.Y, versionCode N`. Commit messages end with the `Co-Authored-By` line.
-- **Never open or print `kaiwa-release.jks` or `keystore.properties`.** They are committed
-  on purpose (see the README), and their contents stay unread.
+- **Never open, print or commit `kaiwa-release.jks` or `keystore.properties`.** They sit
+  in the repository root on the dev machine and `.gitignore` keeps them out; their
+  contents stay unread.
 - No personal data in code, docs or commits, and credentials only ever in config files, never
   in code.
 
-## Two repositories
+## Repository
 
-- **`mogeldev/kaiwa-dev`** (this one) is the development environment and **stays private**:
-  the signing keystore and `keystore.properties` are committed in it, and its history keeps
-  them for good. Never make it public, fork it publicly or push its history anywhere else.
-- **`mogeldev/kaiwa`** is public: the plain source code, the released APKs and a user-facing
-  README, under the MIT licence. It has its own history, never this one's, and leaves out
-  `kaiwa-release.jks`, `keystore.properties`, `CLAUDE.md` and `dev.ps1`; its `.gitignore`
-  keeps the signing files out, and its README is written for users, not for this machine.
-- A release is copied over by hand, only when the owner asks: the source at the release tag
-  as one commit, the same tag, and the same signed APK as a release.
+- **`mogeldev/kaiwa`** is public, under the MIT licence: source, released APKs and a
+  user-facing README. It holds the development history too, rewritten without the signing
+  files.
+- **`mogeldev/kaiwa-dev`** is the old private repository, archived. Its history still
+  contains the signing keystore and `keystore.properties`, so it is their backup: never
+  make it public, fork it or push its history anywhere.
 
 ## Build and check
 
@@ -61,8 +59,8 @@ $env:ANDROID_HOME = "C:\Users\admin\AppData\Local\Android\Sdk"
 2. `clean :app:assembleRelease`, then check the APK with build-tools 37.0.0: `aapt2 dump
    badging` for package and version, `apksigner verify --verbose` for a v2 signature and one
    signer, the certificate digest compared with the previous release's APK (compare hashes
-   only, never print the certificate), and `git diff --name-only vPREV HEAD --
-   kaiwa-release.jks keystore.properties` empty.
+   only, never print the certificate), and `git ls-files kaiwa-release.jks
+   keystore.properties` empty.
 3. Push `main`, create the annotated tag `vX.Y` ("Kaiwa X.Y") with the same `-c` identity,
    push it.
 4. `gh release create vX.Y kaiwa-X.Y.apk --title "Kaiwa X.Y" --notes-file ... --verify-tag
