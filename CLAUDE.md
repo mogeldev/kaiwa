@@ -29,9 +29,10 @@ owner wants to work, how to build and check, where things stand, and what was de
 - **`mogeldev/kaiwa`** is public, under the MIT licence: source, released APKs and a
   user-facing README. It holds the development history too, rewritten without the signing
   files.
-- **`mogeldev/kaiwa-dev`** is the old private repository, archived. Its history still
-  contains the signing keystore and `keystore.properties`, so it is their backup: never
-  make it public, fork it or push its history anywhere.
+- **The signing files' backup** is kept outside the repository, in the owner's key backup,
+  as `kaiwa-release.jks` and `kaiwa-keystore.properties`. The key cannot be regenerated: for
+  a release build, copy both into the repository root and rename the second to
+  `keystore.properties`. The old private `kaiwa-dev` repository is deleted.
 
 ## Build and check
 
