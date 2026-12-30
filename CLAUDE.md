@@ -33,6 +33,8 @@ owner wants to work, how to build and check, where things stand, and what was de
   as `kaiwa-release.jks` and `kaiwa-keystore.properties`. The key cannot be regenerated: for
   a release build, copy both into the repository root and rename the second to
   `keystore.properties`. The old private `kaiwa-dev` repository is deleted.
+- **1.9.1 introduced a new signing key.** It cannot update an installed 1.9 or older, and its
+  certificate digest differs from theirs; from 1.9.1 on the digest must stay the same.
 
 ## Build and check
 
