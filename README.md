@@ -1,5 +1,7 @@
 # Kaiwa
 
+[![Build Status](https://github.com/mogeldev/kaiwa/actions/workflows/build.yml/badge.svg)](https://github.com/mogeldev/kaiwa/actions/workflows/build.yml)
+
 A **keypad-first** AI chat app for Android phones **without a touchscreen**. It was made for
 the **KYOCERA NP902KC**, a Japanese Android 8.1 flip phone, and runs on current Android as
 well. It talks to any **OpenAI-compatible** API - **DeepSeek** by default.
